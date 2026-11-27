@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Note de Thibaut LOMBARD</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Times New Roman', Times, serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ============================================
+           LAYOUT : PANNEAU GAUCHE (1/3) + DROIT (2/3)
+           ============================================ */
+        .split-container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* ============================================
+           PANNEAU GAUCHE — CONTRÔLES (2x moins large)
+           ============================================ */
+        .left-panel {
+            width: 25%;
+            min-width: 240px;
+            max-width: 360px;
+            height: 100vh;
+            background-color: #000;
+            border-right: 1px solid #1a1a1a;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .left-panel::-webkit-scrollbar {
+            width: 5px;
+        }
+        .left-panel::-webkit-scrollbar-track {
+            background: #000;
+        }
+        .left-panel::-webkit-scrollbar-thumb {
+            background: #2a2a2a;
+            border-radius: 3px;
+        }
+        .left-panel::-webkit-scrollbar-thumb:hover {
+            background: #444;
+        }
+
+        .panel-section {
+            border-bottom: 1px solid #1a1a1a;
+            padding-bottom: 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .panel-section:last-child {
+            border-bottom: none;
+        }
+
+        .panel-section h2 {
+            font-size: 0.7rem;
+            font-weight: normal;
+            color: #777;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+        }
+
+        /* Langue dans le panneau gauche */
+        .lang-row {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .lang-btn {
+            flex: 1;
+            background-color: #000;
+            color: #aaa;
+            border: 1px solid #333;
+            padding: 4px 8px;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 0.72rem;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .lang-btn:hover {
+            background-color: #111;
+        }
+
+        .lang-btn.active {
+            background-color: #fff;
+            color: #000;
+            border-color: #fff;
+        }
+
+        /* Chargement fichier */
+        .file-upload-zone {
+            border: 1px dashed #333;
+            border-radius: 4px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+
+        .file-upload-zone:hover,
+        .file-upload-zone.dragover {
+            border-color: #fff;
+            background-color: #0a0a0a;
+        }
+
+        .file-upload-zone input[type="file"] {
+            display: none;
+        }
+
+        .file-upload-label {
+            font-size: 0.72rem;
+            color: #999;
+            cursor: pointer;
+            display: block;
+        }
+
+        .file-upload-label strong {
+            color: #fff;
+            display: block;
+            margin-bottom: 2px;
+            font-size: 0.78rem;
+        }
+
+        .loaded-file-name {
+            font-size: 0.68rem;
+            color: #555;
+            text-align: center;
+            word-break: break-all;
+        }
+
+        /* Contrôles audio */
+        .audio-controls {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .play-btn {
+            width: 44px;
+            height: 44px;
+            min-width: 44px;
+            border-radius: 50%;
+            background-color: #fff;
+            color: #000;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s, background-color 0.2s;
+            font-family: 'Times New Roman', Times, serif;
+        }
+
+        .play-btn:hover:not(:disabled) {
+            transform: scale(1.05);
+            background-color: #ddd;
+        }
+
+        .play-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .play-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .audio-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .time-display {
+            font-size: 0.78rem;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .audio-status {
+            font-size: 0.6rem;
+            color: #555;
+        }
+
+        .seek-bar {
+            width: 100%;
+            height: 3px;
+            background-color: #1a1a1a;
+            border-radius: 2px;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .seek-bar-fill {
+            height: 100%;
+            background-color: #fff;
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        .reset-btn {
+            background-color: transparent;
+            color: #777;
+            border: 1px solid #2a2a2a;
+            padding: 4px 9px;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 0.7rem;
+            cursor: pointer;
+            border-radius: 3px;
+            transition: color 0.2s, border-color 0.2s;
+            width: 100%;
+        }
+
+        .reset-btn:hover {
+            color: #fff;
+            border-color: #fff;
+        }
+
+        /* Titre éditable */
+        .title-input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .title-input-group label {
+            font-size: 0.62rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+        }
+
+        .title-input-group input {
+            background-color: #000;
+            color: #fff;
+            border: 1px solid #2a2a2a;
+            padding: 5px 7px;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 0.78rem;
+            border-radius: 3px;
+            width: 100%;
+        }
+
+        .title-input-group input:focus {
+            outline: 1px solid #fff;
+            border-color: #fff;
+        }
+
+        /* Steps config */
+        .steps-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .step-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            background-color: #0a0a0a;
+            padding: 5px 6px;
+            border-radius: 3px;
+            border-left: 2px solid #333;
+            transition: border-color 0.3s, background-color 0.3s;
+            position: relative;
+        }
+
+        .step-item.active {
+            border-left-color: #fff;
+            background-color: #1a1a1a;
+        }
+
+        .step-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .step-label {
+            font-size: 0.62rem;
+            font-weight: bold;
+            color: #fff;
+            white-space: nowrap;
+        }
+
+        .step-time-input {
+            background-color: #000;
+            color: #fff;
+            border: 1px solid #2a2a2a;
+            padding: 1px 4px;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 0.65rem;
+            border-radius: 2px;
+            width: 56px;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .step-time-input:focus {
+            outline: 1px solid #fff;
+        }
+
+        .step-item input[type="text"] {
+            background-color: #000;
+            color: #fff;
+            border: 1px solid #1f1f1f;
+            padding: 2px 4px;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 0.65rem;
+            border-radius: 2px;
+            width: 100%;
+        }
+
+        .step-item input[type="text"]:focus {
+            outline: 1px solid #fff;
+        }
+
+        .step-title-input {
+            font-weight: bold;
+        }
+
+        .steps-progress {
+            display: flex;
+            gap: 2px;
+            padding: 2px 0;
+            width: 100%;
+        }
+
+        .progress-dot {
+            flex: 1;
+            height: 2px;
+            background-color: #1f1f1f;
+            border-radius: 1px;
+            transition: background-color 0.3s, box-shadow 0.3s;
+        }
+
+        .progress-dot.passed {
+            background-color: #666;
+        }
+
+        .progress-dot.current {
+            background-color: #fff;
+            box-shadow: 0 0 5px rgba(255, 255, 255, 0.6);
+        }
+
+        .help-text {
+            font-size: 0.58rem;
+            color: #444;
+            line-height: 1.3;
+        }
+
+        /* Boutons + / − pour ajouter/enlever des étapes */
+        .step-controls {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .step-controls-label {
+            font-size: 0.68rem;
+            color: #888;
+        }
+
+        .step-btn-group {
+            display: flex;
+            gap: 4px;
+        }
+
+        .step-btn {
+            width: 26px;
+            height: 26px;
+            border-radius: 3px;
+            background-color: #000;
+            color: #fff;
+            border: 1px solid #333;
+            font-size: 1rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Times New Roman', Times, serif;
+            transition: background-color 0.15s, border-color 0.15s;
+            line-height: 1;
+            padding-bottom: 2px;
+        }
+
+        .step-btn:hover:not(:disabled) {
+            background-color: #1a1a1a;
+            border-color: #fff;
+        }
+
+        .step-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .step-count-display {
+            font-size: 0.72rem;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+            min-width: 18px;
+            text-align: center;
+        }
+
+        /* ============================================
+           PANNEAU DROIT — TITRE + VISUALISEUR + STORY
+           ============================================ */
+        .right-panel {
+            flex: 1;
+            height: 100vh;
+            background-color: #000;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .visualizer-container {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .canvas-placeholder {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #222;
+            font-size: 1rem;
+            font-style: italic;
+            pointer-events: none;
+            text-align: center;
+            padding: 20px;
+            z-index: 2;
+        }
+
+        .title-container {
+            position: absolute;
+            top: 5%;
+            left: 0;
+            right: 0;
+            z-index: 3;
+            text-align: center;
+            padding: 0 40px;
+            pointer-events: none;
+        }
+
+        .main-title {
+            font-size: 2.6rem;
+            font-weight: bold;
+            line-height: 1.25;
+            margin-bottom: 18px;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.9), 0 0 40px rgba(0, 0, 0, 0.7);
+        }
+
+        .subtitle {
+            font-size: 1.9rem;
+            font-style: italic;
+            color: #ddd;
+            line-height: 1.3;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.9), 0 0 40px rgba(0, 0, 0, 0.7);
+        }
+
+        .storytelling-bar {
+            position: absolute;
+            bottom: 6%;
+            left: 0;
+            right: 0;
+            z-index: 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 50px;
+            pointer-events: none;
+        }
+
+        .storytelling-text {
+            font-size: 2.6rem;
+            text-align: center;
+            color: #fff;
+            line-height: 1.3;
+            max-width: 100%;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            font-style: italic;
+            text-shadow: 0 0 25px rgba(0, 0, 0, 1), 0 0 50px rgba(0, 0, 0, 0.9), 0 0 80px rgba(0, 0, 0, 0.8);
+        }
+
+        .storytelling-text.fade-out {
+            opacity: 0;
+            transform: translateY(-8px);
+        }
+
+        .storytelling-text.fade-in {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .main-title { font-size: 2rem; }
+            .subtitle { font-size: 1.5rem; }
+            .storytelling-text { font-size: 2rem; }
+        }
+
+        @media (max-width: 900px) {
+            .main-title { font-size: 1.6rem; }
+            .subtitle { font-size: 1.2rem; }
+            .storytelling-text { font-size: 1.5rem; }
+            .title-container { top: 3%; }
+            .storytelling-bar { bottom: 4%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="split-container">
+
+        <!-- ============================================
+             PANNEAU GAUCHE — TOUS LES CONTRÔLES
+             ============================================ -->
+        <div class="left-panel">
+
+            <!-- Langue -->
+            <div class="panel-section">
+                <h2 data-i18n="langSection">Langue</h2>
+                <div class="lang-row">
+                    <button class="lang-btn active" data-lang="fr" onclick="setLanguage('fr')">FR</button>
+                    <button class="lang-btn" data-lang="en" onclick="setLanguage('en')">EN</button>
+                </div>
+            </div>
+
+            <!-- Chargement -->
+            <div class="panel-section">
+                <h2 data-i18n="loadSection">Charger l'audio</h2>
+                <div class="file-upload-zone" id="dropZone">
+                    <label for="fileInput" class="file-upload-label">
+                        <strong data-i18n="clickOrDrop">Cliquez ou déposez</strong>
+                        <span data-i18n="mp3Only">un fichier MP3 ici</span>
+                    </label>
+                    <input type="file" id="fileInput" accept="audio/mpeg,audio/mp3,.mp3" />
+                </div>
+                <div class="loaded-file-name" id="loadedFileName" data-i18n="noFileLoaded">Aucun fichier chargé</div>
+            </div>
+
+            <!-- Lecture -->
+            <div class="panel-section">
+                <h2 data-i18n="playbackSection">Lecture</h2>
+                <div class="audio-controls">
+                    <button class="play-btn" id="playBtn" onclick="togglePlay()" disabled>▶</button>
+                    <div class="audio-info">
+                        <div class="time-display" id="timeDisplay">00:00 / 00:00</div>
+                        <div class="audio-status" id="audioStatus" data-i18n="statusNoFile">En attente d'un fichier</div>
+                    </div>
+                </div>
+                <div class="seek-bar" id="seekBar" onclick="seekTo(event)">
+                    <div class="seek-bar-fill" id="seekBarFill"></div>
+                </div>
+                <button class="reset-btn" onclick="resetTimeline()" data-i18n="reset">Réinitialiser</button>
+            </div>
+
+            <!-- Titre éditable -->
+            <div class="panel-section">
+                <h2 data-i18n="titleSection">Titre</h2>
+                <div class="title-input-group">
+                    <label data-i18n="labelTitleMain">Titre principal</label>
+                    <input type="text" id="titleMainInput" data-i18n-placeholder="titleMainPlaceholder" />
+                </div>
+                <div class="title-input-group">
+                    <label data-i18n="labelSubtitle">Sous-titre</label>
+                    <input type="text" id="subtitleInput" data-i18n-placeholder="subtitlePlaceholder" />
+                </div>
+            </div>
+
+            <!-- Storytelling config -->
+            <div class="panel-section">
+                <h2 data-i18n="configTitle">Storytelling</h2>
+
+                <!-- Boutons + / − -->
+                <div class="step-controls">
+                    <span class="step-controls-label" data-i18n="stepCount">Étapes :</span>
+                    <div class="step-btn-group">
+                        <button class="step-btn" id="removeStepBtn" onclick="removeStep()" title="Retirer">−</button>
+                        <span class="step-count-display" id="stepCountDisplay">7</span>
+                        <button class="step-btn" id="addStepBtn" onclick="addStep()" title="Ajouter">+</button>
+                    </div>
+                </div>
+
+                <div class="steps-progress" id="stepsProgress"></div>
+                <div class="steps-list" id="stepsList"></div>
+                <div class="help-text" data-i18n="helpText">
+                    Temps au format mm:ss (ex : 1:30 = 1 min 30 s).
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ============================================
+             PANNEAU DROIT — TITRE + VISUALISEUR + STORY
+             ============================================ -->
+        <div class="right-panel">
+
+            <div class="visualizer-container">
+                <canvas id="visualizer"></canvas>
+                <div class="canvas-placeholder" id="canvasPlaceholder" data-i18n="canvasPlaceholder">
+                    Chargez un fichier audio pour voir la fréquence
+                </div>
+            </div>
+
+            <div class="title-container">
+                <div class="main-title" id="mainTitleDisplay">Note de Thibaut LOMBARD sur</div>
+                <div class="subtitle" id="subtitleDisplay">Deterministic nonbipartite Ramanujan graphs in every fixed degree</div>
+            </div>
+
+            <div class="storytelling-bar">
+                <div class="storytelling-text" id="storytellingText" data-i18n="defaultStory">
+                    Le storytelling apparaîtra ici...
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <audio id="audio"></audio>
+
+    <script>
+        // ============================================
+        // TRADUCTIONS
+        // ============================================
+        const translations = {
+            fr: {
+                langSection: "Langue",
+                loadSection: "Charger l'audio",
+                clickOrDrop: "Cliquez ou déposez",
+                mp3Only: "un fichier MP3 ici",
+                noFileLoaded: "Aucun fichier chargé",
+                playbackSection: "Lecture",
+                statusNoFile: "En attente d'un fichier",
+                statusReady: "Prêt",
+                statusPlaying: "En lecture",
+                statusPaused: "En pause",
+                titleSection: "Titre",
+                labelTitleMain: "Titre principal",
+                labelSubtitle: "Sous-titre",
+                titleMainPlaceholder: "Note de Thibaut LOMBARD sur",
+                subtitlePlaceholder: "Deterministic nonbipartite Ramanujan graphs in every fixed degree",
+                configTitle: "Storytelling",
+                stepCount: "Étapes :",
+                helpText: "Temps au format mm:ss (ex : 1:30 = 1 min 30 s).",
+                defaultStory: "Le storytelling apparaîtra ici...",
+                reset: "Réinitialiser",
+                step: "Étape",
+                stepTitlePlaceholder: "Titre…",
+                stepDescPlaceholder: "Description…",
+                canvasPlaceholder: "Chargez un fichier audio pour voir la fréquence"
+            },
+            en: {
+                langSection: "Language",
+                loadSection: "Load audio",
+                clickOrDrop: "Click or drop",
+                mp3Only: "an MP3 file here",
+                noFileLoaded: "No file loaded",
+                playbackSection: "Playback",
+                statusNoFile: "Waiting for a file",
+                statusReady: "Ready",
+                statusPlaying: "Playing",
+                statusPaused: "Paused",
+                titleSection: "Title",
+                labelTitleMain: "Main title",
+                labelSubtitle: "Subtitle",
+                titleMainPlaceholder: "Note by Thibaut LOMBARD on",
+                subtitlePlaceholder: "Deterministic nonbipartite Ramanujan graphs in every fixed degree",
+                configTitle: "Storytelling",
+                stepCount: "Steps:",
+                helpText: "Time in mm:ss format (e.g. 1:30 = 1 min 30 s).",
+                defaultStory: "Storytelling will appear here...",
+                reset: "Reset",
+                step: "Step",
+                stepTitlePlaceholder: "Title…",
+                stepDescPlaceholder: "Description…",
+                canvasPlaceholder: "Load an audio file to see the frequency"
+            }
+        };
+
+        let currentLang = 'fr';
+
+        // ============================================
+        // TITRES PAR LANGUE (éditables)
+        // ============================================
+        const titleData = {
+            fr: {
+                main: "Note de Thibaut LOMBARD sur",
+                subtitle: "Deterministic nonbipartite Ramanujan graphs in every fixed degree"
+            },
+            en: {
+                main: "Note by Thibaut LOMBARD on",
+                subtitle: "Deterministic nonbipartite Ramanujan graphs in every fixed degree"
+            }
+        };
+
+        // ============================================
+        // DOM
+        // ============================================
+        const audio = document.getElementById('audio');
+        const playBtn = document.getElementById('playBtn');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const audioStatus = document.getElementById('audioStatus');
+        const seekBarFill = document.getElementById('seekBarFill');
+        const stepsList = document.getElementById('stepsList');
+        const stepsProgress = document.getElementById('stepsProgress');
+        const storytellingText = document.getElementById('storytellingText');
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const loadedFileName = document.getElementById('loadedFileName');
+        const canvasPlaceholder = document.getElementById('canvasPlaceholder');
+        const mainTitleDisplay = document.getElementById('mainTitleDisplay');
+        const subtitleDisplay = document.getElementById('subtitleDisplay');
+        const titleMainInput = document.getElementById('titleMainInput');
+        const subtitleInput = document.getElementById('subtitleInput');
+        const stepCountDisplay = document.getElementById('stepCountDisplay');
+        const addStepBtn = document.getElementById('addStepBtn');
+        const removeStepBtn = document.getElementById('removeStepBtn');
+
+        const canvas = document.getElementById('visualizer');
+        const ctx = canvas.getContext('2d');
+
+        // ============================================
+        // ÉTAT
+        // ============================================
+        let steps = [];
+        let currentStepIndex = -1;
+        let isPlaying = false;
+        let audioContext = null;
+        let analyser = null;
+        let sourceNode = null;
+        let animationId = null;
+        let timelineInterval = null;
+        let fileLoaded = false;
+        let objectUrl = null;
+        let freqDataArray = null;
+        const MIN_STEPS = 1;
+        const MAX_STEPS = 20;
+
+        // ============================================
+        // TITRE ÉDITABLE
+        // ============================================
+        titleMainInput.value = titleData[currentLang].main;
+        subtitleInput.value = titleData[currentLang].subtitle;
+        mainTitleDisplay.textContent = titleData[currentLang].main;
+        subtitleDisplay.textContent = titleData[currentLang].subtitle;
+
+        titleMainInput.addEventListener('input', (e) => {
+            titleData[currentLang].main = e.target.value;
+            mainTitleDisplay.textContent = e.target.value || titleData[currentLang].main;
+        });
+
+        subtitleInput.addEventListener('input', (e) => {
+            titleData[currentLang].subtitle = e.target.value;
+            subtitleDisplay.textContent = e.target.value || titleData[currentLang].subtitle;
+        });
+
+        // ============================================
+        // CHARGEMENT FICHIER
+        // ============================================
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
+        });
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('dragover');
+            });
+        });
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files && files[0]) {
+                if (files[0].type.includes('audio') || files[0].name.toLowerCase().endsWith('.mp3')) {
+                    loadFile(files[0]);
+                } else {
+                    alert(currentLang === 'fr' ? "Veuillez choisir un fichier audio MP3." : "Please choose an MP3 audio file.");
+                }
+            }
+        });
+
+        function loadFile(file) {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = URL.createObjectURL(file);
+            audio.src = objectUrl;
+            audio.load();
+            fileLoaded = true;
+
+            loadedFileName.textContent = file.name;
+            loadedFileName.style.color = '#aaa';
+            playBtn.disabled = false;
+            canvasPlaceholder.style.display = 'none';
+
+            const t = translations[currentLang];
+            audioStatus.textContent = t.statusReady;
+
+            isPlaying = false;
+            playBtn.textContent = '▶';
+            currentStepIndex = -1;
+            renderProgress();
+            updateActiveStepUI();
+            storytellingText.textContent = t.defaultStory;
+            audio.currentTime = 0;
+            seekBarFill.style.width = '0%';
+
+            if (audioContext) {
+                try { if (sourceNode) sourceNode.disconnect(); } catch (e) {}
+                audioContext.close().catch(() => {});
+                audioContext = null;
+                analyser = null;
+                sourceNode = null;
+            }
+        }
+
+        // ============================================
+        // ÉTAPES — AJOUT / SUPPRESSION DYNAMIQUE
+        // ============================================
+        function getDefaultStepForIndex(index) {
+            const baseTitles = [
+                "Introduction", "Contexte historique", "Définitions",
+                "Construction", "Preuves", "Résultats", "Conclusion",
+                "Discussion", "Applications", "Perspectives"
+            ];
+            const baseDescs = [
+                "Présentation du contexte et des objectifs",
+                "Les graphes de Ramanujan dans la théorie des graphes",
+                "Non-bipartite, régulier, et propriétés spectrales",
+                "Méthode déterministe pour chaque degré fixé",
+                "Démonstration des bornes spectrales",
+                "Énoncé des théorèmes principaux",
+                "Implications et applications futures",
+                "Ouverture vers d'autres domaines",
+                "Cas concrets et exemples",
+                "Travaux futurs"
+            ];
+            const i = index % baseTitles.length;
+            return {
+                title: baseTitles[i],
+                desc: baseDescs[i],
+                time: index === 0 ? 0 : index * 50
+            };
+        }
+
+        function addStep() {
+            if (steps.length >= MAX_STEPS) return;
+            const lastTime = steps.length > 0 ? steps[steps.length - 1].time : 0;
+            const newStep = getDefaultStepForIndex(steps.length);
+            newStep.time = steps.length === 0 ? 0 : lastTime + 50;
+            steps.push(newStep);
+            renderSteps();
+            renderProgress();
+            updateStepButtons();
+            updateStorytellingIfNeeded();
+        }
+
+        function removeStep() {
+            if (steps.length <= MIN_STEPS) return;
+            steps.pop();
+            if (currentStepIndex >= steps.length) currentStepIndex = steps.length - 1;
+            renderSteps();
+            renderProgress();
+            updateStepButtons();
+            updateStorytellingIfNeeded();
+        }
+
+        function updateStepButtons() {
+            stepCountDisplay.textContent = steps.length;
+            addStepBtn.disabled = steps.length >= MAX_STEPS;
+            removeStepBtn.disabled = steps.length <= MIN_STEPS;
+        }
+
+        function updateStorytellingIfNeeded() {
+            if (audio.currentTime > 0 && isPlaying) {
+                const newActive = getActiveStepIndex(audio.currentTime);
+                if (newActive !== currentStepIndex) {
+                    currentStepIndex = newActive;
+                    renderProgress();
+                    updateActiveStepUI();
+                    showStorytelling(newActive >= 0 ? steps[newActive] : null);
+                }
+            } else if (!isPlaying) {
+                storytellingText.textContent = translations[currentLang].defaultStory;
+            }
+        }
+
+        function getActiveStepIndex(time) {
+            let activeIndex = -1;
+            for (let i = steps.length - 1; i >= 0; i--) {
+                if (time >= steps[i].time) {
+                    activeIndex = i;
+                    break;
+                }
+            }
+            return activeIndex;
+        }
+
+        function initDefaultSteps() {
+            steps = [];
+            const defaults = [
+                { title: "Introduction", desc: "Présentation du contexte et des objectifs", time: 0 },
+                { title: "Contexte historique", desc: "Les graphes de Ramanujan dans la théorie des graphes", time: 40 },
+                { title: "Définitions", desc: "Non-bipartite, régulier, et propriétés spectrales", time: 80 },
+                { title: "Construction", desc: "Méthode déterministe pour chaque degré fixé", time: 130 },
+                { title: "Preuves", desc: "Démonstration des bornes spectrales", time: 180 },
+                { title: "Résultats", desc: "Énoncé des théorèmes principaux", time: 240 },
+                { title: "Conclusion", desc: "Implications et applications futures", time: 300 }
+            ];
+            steps = defaults.map(d => ({ ...d }));
+            currentStepIndex = -1;
+            renderSteps();
+            renderProgress();
+            updateStepButtons();
+        }
+
+        function renderSteps() {
+            stepsList.innerHTML = '';
+            const t = translations[currentLang];
+
+            steps.forEach((step, index) => {
+                const div = document.createElement('div');
+                div.className = 'step-item' + (index === currentStepIndex ? ' active' : '');
+
+                const header = document.createElement('div');
+                header.className = 'step-header';
+
+                const label = document.createElement('span');
+                label.className = 'step-label';
+                label.textContent = `${t.step} ${index + 1}`;
+
+                const timeInput = document.createElement('input');
+                timeInput.type = 'text';
+                timeInput.className = 'step-time-input';
+                timeInput.value = formatTimeMMSS(step.time);
+                timeInput.placeholder = 'mm:ss';
+                timeInput.title = 'mm:ss';
+                timeInput.addEventListener('change', (e) => {
+                    const val = parseTimeMMSS(e.target.value);
+                    if (val !== null) {
+                        steps[index].time = val;
+                        e.target.value = formatTimeMMSS(val);
+                        renderProgress();
+                    } else {
+                        e.target.value = formatTimeMMSS(steps[index].time);
+                    }
+                });
+
+                header.appendChild(label);
+                header.appendChild(timeInput);
+                div.appendChild(header);
+
+                const titleInput = document.createElement('input');
+                titleInput.type = 'text';
+                titleInput.className = 'step-title-input';
+                titleInput.placeholder = t.stepTitlePlaceholder;
+                titleInput.value = step.title;
+                titleInput.addEventListener('change', (e) => { steps[index].title = e.target.value; });
+                div.appendChild(titleInput);
+
+                const descInput = document.createElement('input');
+                descInput.type = 'text';
+                descInput.placeholder = t.stepDescPlaceholder;
+                descInput.value = step.desc;
+                descInput.addEventListener('change', (e) => { steps[index].desc = e.target.value; });
+                div.appendChild(descInput);
+
+                stepsList.appendChild(div);
+            });
+        }
+
+        function renderProgress() {
+            stepsProgress.innerHTML = '';
+            steps.forEach((_, index) => {
+                const dot = document.createElement('div');
+                dot.className = 'progress-dot';
+                if (index === currentStepIndex) dot.classList.add('current');
+                else if (index < currentStepIndex) dot.classList.add('passed');
+                stepsProgress.appendChild(dot);
+            });
+        }
+
+        function updateActiveStepUI() {
+            document.querySelectorAll('.step-item').forEach((el, i) => {
+                el.classList.toggle('active', i === currentStepIndex);
+            });
+        }
+
+        // ============================================
+        // FORMAT mm:ss
+        // ============================================
+        // Convertit un nombre de secondes en chaîne "mm:ss"
+        function formatTimeMMSS(totalSeconds) {
+            if (isNaN(totalSeconds) || totalSeconds < 0) totalSeconds = 0;
+            const total = Math.round(totalSeconds);
+            const m = Math.floor(total / 60);
+            const s = total % 60;
+            return `${m}:${String(s).padStart(2, '0')}`;
+        }
+
+        // Parse une chaîne "mm:ss", "m:ss", "ss", "m:s", "1:30", "90", etc.
+        // Retourne le nombre de secondes ou null si invalide.
+        function parseTimeMMSS(str) {
+            if (typeof str !== 'string') return null;
+            const cleaned = str.trim().replace(',', '.');
+            if (cleaned === '') return null;
+
+            // Si contient ":" → format mm:ss
+            if (cleaned.includes(':')) {
+                const parts = cleaned.split(':');
+                if (parts.length !== 2) return null;
+                const mm = parts[0].trim() === '' ? 0 : parseInt(parts[0], 10);
+                const ss = parts[1].trim() === '' ? 0 : parseInt(parts[1], 10);
+                if (isNaN(mm) || isNaN(ss)) return null;
+                if (mm < 0 || ss < 0) return null;
+                return Math.max(0, mm * 60 + ss);
+            }
+
+            // Sinon, on interprète comme des secondes
+            const val = parseFloat(cleaned);
+            if (isNaN(val)) return null;
+            return Math.max(0, val);
+        }
+
+        function formatTimeDisplay(seconds) {
+            if (isNaN(seconds) || seconds < 0) return '00:00';
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        // ============================================
+        // LECTURE
+        // ============================================
+        function setupAudioContext() {
+            if (audioContext) return;
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                sourceNode = audioContext.createMediaElementSource(audio);
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 1024;
+                analyser.smoothingTimeConstant = 0.82;
+                sourceNode.connect(analyser);
+                analyser.connect(audioContext.destination);
+                freqDataArray = new Uint8Array(analyser.frequencyBinCount);
+            } catch (e) {
+                console.warn("AudioContext indisponible :", e);
+            }
+        }
+
+        function togglePlay() {
+            if (!fileLoaded) return;
+            if (!audioContext) setupAudioContext();
+
+            const t = translations[currentLang];
+
+            if (audio.paused) {
+                audio.play().then(() => {
+                    if (audioContext && audioContext.state === 'suspended') audioContext.resume();
+                    isPlaying = true;
+                    playBtn.textContent = '⏸';
+                    audioStatus.textContent = t.statusPlaying;
+                    startVisualizer();
+                    startTimelineLoop();
+                }).catch(err => {
+                    console.error("Erreur de lecture :", err);
+                    alert(currentLang === 'fr' ? "Impossible de lire le fichier audio." : "Unable to play the audio file.");
+                });
+            } else {
+                audio.pause();
+                isPlaying = false;
+                playBtn.textContent = '▶';
+                audioStatus.textContent = t.statusPaused;
+                stopVisualizer();
+            }
+        }
+
+        audio.addEventListener('loadedmetadata', updateTimeDisplay);
+        audio.addEventListener('timeupdate', () => {
+            updateTimeDisplay();
+            if (audio.duration > 0) {
+                seekBarFill.style.width = (audio.currentTime / audio.duration * 100) + '%';
+            }
+        });
+        audio.addEventListener('ended', () => {
+            isPlaying = false;
+            playBtn.textContent = '▶';
+            audioStatus.textContent = translations[currentLang].statusPaused;
+            stopVisualizer();
+        });
+
+        function updateTimeDisplay() {
+            timeDisplay.textContent = `${formatTimeDisplay(audio.currentTime)} / ${formatTimeDisplay(audio.duration)}`;
+        }
+
+        function seekTo(e) {
+            if (!fileLoaded || !audio.duration) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = (e.clientX - rect.left) / rect.width;
+            audio.currentTime = Math.max(0, Math.min(1, ratio)) * audio.duration;
+        }
+
+        // ============================================
+        // VISUALISEUR — FRÉQUENCE SYMÉTRIQUE SANS AXE VISIBLE
+        // ============================================
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            if (!isPlaying) drawIdle();
+        });
+
+        function drawIdle() {
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+            ctx.clearRect(0, 0, w, h);
+        }
+
+        function drawFrequency() {
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+            const centerY = h / 2;
+            const maxAmplitude = h / 4;
+            const centerX = w / 2;
+
+            ctx.clearRect(0, 0, w, h);
+
+            if (!analyser || !freqDataArray) return;
+
+            analyser.getByteFrequencyData(freqDataArray);
+
+            const bufferLength = freqDataArray.length;
+            const usableBins = Math.floor(bufferLength * 0.7);
+            const rightWidth = w / 2;
+            const binWidth = rightWidth / usableBins;
+            const lineW = Math.max(1, binWidth * 0.8);
+
+            // Moitié DROITE : spectre normal
+            for (let i = 0; i < usableBins; i++) {
+                const value = freqDataArray[i] / 255;
+                const amplitude = value * maxAmplitude;
+                const x = centerX + i * binWidth;
+                const alpha = 0.25 + value * 0.75;
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.fillRect(x, centerY - amplitude, lineW, amplitude * 2);
+            }
+
+            // Moitié GAUCHE : symétrie exacte (miroir)
+            for (let i = 0; i < usableBins; i++) {
+                const value = freqDataArray[i] / 255;
+                const amplitude = value * maxAmplitude;
+                const x = centerX - (i + 1) * binWidth;
+                const alpha = 0.25 + value * 0.75;
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.fillRect(x, centerY - amplitude, lineW, amplitude * 2);
+            }
+
+            // Aucun trait vertical central — l'axe de symétrie est invisible
+        }
+
+        function startVisualizer() {
+            if (!analyser) {
+                setupAudioContext();
+                if (!analyser) return;
+            }
+            resizeCanvas();
+
+            function loop() {
+                animationId = requestAnimationFrame(loop);
+                drawFrequency();
+            }
+            loop();
+        }
+
+        function stopVisualizer() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            drawIdle();
+        }
+
+        // ============================================
+        // TIMELINE STORYTELLING
+        // ============================================
+        function startTimelineLoop() {
+            if (timelineInterval) clearInterval(timelineInterval);
+            timelineInterval = setInterval(() => {
+                if (!isPlaying) return;
+                updateStorytelling(audio.currentTime);
+            }, 100);
+        }
+
+        function updateStorytelling(currentTime) {
+            const activeIndex = getActiveStepIndex(currentTime);
+            if (activeIndex !== currentStepIndex) {
+                currentStepIndex = activeIndex;
+                renderProgress();
+                updateActiveStepUI();
+                showStorytelling(activeIndex >= 0 ? steps[activeIndex] : null);
+            }
+        }
+
+        function showStorytelling(step) {
+            if (!step) {
+                storytellingText.textContent = translations[currentLang].defaultStory;
+                return;
+            }
+            storytellingText.classList.add('fade-out');
+            setTimeout(() => {
+                storytellingText.textContent = step.title + ' — ' + step.desc;
+                storytellingText.classList.remove('fade-out');
+                storytellingText.classList.add('fade-in');
+                setTimeout(() => { storytellingText.classList.remove('fade-in'); }, 400);
+            }, 200);
+        }
+
+        function resetTimeline() {
+            audio.pause();
+            audio.currentTime = 0;
+            isPlaying = false;
+            playBtn.textContent = '▶';
+            currentStepIndex = -1;
+            stopVisualizer();
+            renderProgress();
+            updateActiveStepUI();
+            storytellingText.textContent = translations[currentLang].defaultStory;
+            if (timelineInterval) clearInterval(timelineInterval);
+            updateTimeDisplay();
+            seekBarFill.style.width = '0%';
+            if (fileLoaded) audioStatus.textContent = translations[currentLang].statusReady;
+        }
+
+        // ============================================
+        // LANGUE
+        // ============================================
+        function setLanguage(lang) {
+            currentLang = lang;
+            const t = translations[lang];
+
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lang === lang);
+            });
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                if (t[key]) el.textContent = t[key];
+            });
+
+            titleMainInput.placeholder = t.titleMainPlaceholder;
+            subtitleInput.placeholder = t.subtitlePlaceholder;
+
+            titleMainInput.value = titleData[currentLang].main;
+            subtitleInput.value = titleData[currentLang].subtitle;
+            mainTitleDisplay.textContent = titleData[currentLang].main;
+            subtitleDisplay.textContent = titleData[currentLang].subtitle;
+
+            if (!fileLoaded) audioStatus.textContent = t.statusNoFile;
+            else if (isPlaying) audioStatus.textContent = t.statusPlaying;
+            else audioStatus.textContent = t.statusReady;
+
+            renderSteps();
+
+            if (currentStepIndex >= 0) showStorytelling(steps[currentStepIndex]);
+            else storytellingText.textContent = t.defaultStory;
+        }
+
+        // ============================================
+        // INIT
+        // ============================================
+        window.addEventListener('load', () => {
+            initDefaultSteps();
+            resizeCanvas();
+            drawIdle();
+            updateTimeDisplay();
+            audioStatus.textContent = translations[currentLang].statusNoFile;
+
+            titleMainInput.placeholder = translations[currentLang].titleMainPlaceholder;
+            subtitleInput.placeholder = translations[currentLang].subtitlePlaceholder;
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) {
+                e.preventDefault();
+                togglePlay();
+            }
+        });
+    </script>
+</body>
+</html>
