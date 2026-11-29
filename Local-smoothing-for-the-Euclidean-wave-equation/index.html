@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Smoothing — Preuve & Visualisation</title>
+    <style>
+        :root {
+            --bg: #0b0e14;
+            --panel: #13171f;
+            --border: #2a3140;
+            --accent: #64b5f6;
+            --accent2: #ffb74d;
+            --text: #e0e6ed;
+            --muted: #8892a4;
+            --success: #81c784;
+            --danger: #e57373;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+        #sidebar {
+            width: 380px;
+            min-width: 380px;
+            background: var(--panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            gap: 16px;
+        }
+        #sidebar h1 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: -0.02em;
+            line-height: 1.3;
+        }
+        #sidebar h1 span { color: var(--muted); font-weight: 400; font-size: 0.85rem; display: block; margin-top: 4px; }
+        .section {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            background: rgba(255,255,255,0.02);
+        }
+        .section h2 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: rgba(100,181,246,0.08);
+            color: var(--text);
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 6px;
+        }
+        .btn:hover { background: rgba(100,181,246,0.18); border-color: var(--accent); }
+        .btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+        .btn.danger { background: rgba(229,115,115,0.12); border-color: var(--danger); }
+        .btn.danger:hover { background: rgba(229,115,115,0.25); }
+        .btn.success { background: rgba(129,199,132,0.12); border-color: var(--success); }
+        .btn.success:hover { background: rgba(129,199,132,0.25); }
+        #main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+        #canvas-wrap {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #caption {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(11,14,20,0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-size: 0.85rem;
+            color: var(--text);
+            max-width: 80%;
+            text-align: center;
+            line-height: 1.5;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        #caption strong { color: var(--accent2); }
+        #legend {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(11,14,20,0.8);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 0.78rem;
+            color: var(--muted);
+            line-height: 1.8;
+        }
+        #legend .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-right: 6px;
+        }
+        .tag.blue { background: rgba(100,181,246,0.15); color: var(--accent); }
+        .tag.orange { background: rgba(255,183,77,0.15); color: var(--accent2); }
+        .tag.green { background: rgba(129,199,132,0.15); color: var(--success); }
+        .tag.red { background: rgba(229,115,115,0.15); color: var(--danger); }
+        .scroll-box {
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            color: var(--muted);
+        }
+        .scroll-box::-webkit-scrollbar { width: 4px; }
+        .scroll-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+        .proof-step {
+            padding: 8px 10px;
+            margin: 6px 0;
+            border-left: 3px solid var(--accent);
+            background: rgba(100,181,246,0.04);
+            border-radius: 0 6px 6px 0;
+            font-size: 0.82rem;
+        }
+        .proof-step .num {
+            color: var(--accent);
+            font-weight: 700;
+            margin-right: 6px;
+        }
+        .math { font-family: 'Georgia', serif; font-style: italic; color: var(--accent2); }
+        #recording-dot {
+            display: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--danger);
+            animation: pulse 1s infinite;
+            margin-right: 6px;
+        }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+        #status {
+            font-size: 0.75rem;
+            color: var(--muted);
+            text-align: center;
+            min-height: 18px;
+        }
+        select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--accent);
+        }
+        .row { display: flex; gap: 8px; align-items: center; }
+        .row > * { flex: 1; }
+        .small { font-size: 0.75rem; color: var(--muted); }
+    </style>
+</head>
+<body>
+
+<!-- ======================= SIDEBAR ======================= -->
+<div id="sidebar">
+    <h1>Local Smoothing for the Euclidean Wave Equation
+        <span>Sogge's Conjecture — Preuve & Visualisation</span>
+    </h1>
+
+    <!-- Chapter select -->
+    <div class="section">
+        <h2>Chapitre</h2>
+        <select id="chapterSelect">
+            <option value="intro">Introduction & Théorème 1.1</option>
+            <option value="current">§2 — Courant conservé (Lemme 2.1)</option>
+            <option value="det">§3 — Déterminant & cofacteur (Lemme 3.2, 3.3)</option>
+            <option value="energy">§4 — Énergie & flux (Prop. 4.2)</option>
+            <option value="estimate">§5–6 — Estimations & propagation</option>
+            <option value="applications">§9–12 — Applications</option>
+            <option value="duality">Dualité Newton / OT</option>
+        </select>
+    </div>
+
+    <!-- Animation controls -->
+    <div class="section">
+        <h2>Animation</h2>
+        <div class="row">
+            <button class="btn" id="playBtn">▶ Play</button>
+            <button class="btn" id="resetBtn">↺ Reset</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+            <label class="small">Vitesse</label>
+            <input type="range" id="speedSlider" min="0.2" max="3" step="0.1" value="1">
+        </div>
+    </div>
+
+    <!-- Recording -->
+    <div class="section">
+        <h2>Enregistrement Vidéo</h2>
+        <button class="btn success" id="recBtn">
+            <span id="recording-dot"></span> ⏺ Démarrer l'enregistrement
+        </button>
+        <button class="btn" id="stopRecBtn" style="display:none;">⏹ Arrêter</button>
+        <div id="status"></div>
+    </div>
+
+    <!-- Storytelling / Proof steps -->
+    <div class="section">
+        <h2>Storytelling & Démonstration</h2>
+        <div id="storyBox" class="scroll-box"></div>
+    </div>
+
+    <!-- Key theorems list -->
+    <div class="section">
+        <h2>Théorèmes & Lemmes</h2>
+        <div id="theoremList" class="scroll-box" style="max-height: 250px;"></div>
+    </div>
+</div>
+
+<!-- ======================= MAIN ======================= -->
+<div id="main">
+    <div id="canvas-wrap">
+        <canvas id="canvas"></canvas>
+        <div id="caption">Chargement…</div>
+        <div id="legend"></div>
+    </div>
+</div>
+
+<script>
+// ======================= CANVAS SETUP =======================
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W = rect.width;
+    H = rect.height;
+}
+window.addEventListener('resize', resize);
+
+// ======================= STORYTELLING DATA =======================
+const stories = {
+    intro: {
+        title: "Introduction & Théorème 1.1",
+        caption: "Sogge's local smoothing conjecture — la norme L^p de la solution de l'équation des ondes, moyennée en temps, est contrôlée par s_+(p)+ε dérivées.",
+        legend: [
+            { color: '#64b5f6', label: 'Front d\'onde U(T)f' },
+            { color: '#ffb74d', label: 'Focalisation (caustique)' },
+            { color: '#81c784', label: 'Norme L^p intégrée' }
+        ],
+        steps: [
+            { num: "Thm 1.1", text: "<b>Théorème 1.1 (Local Smoothing)</b> — Pour n ≥ 2, 2 ≤ p < ∞ et ε > 0 :<br><span class='math'>‖U(T)f‖_{L^p(ℝⁿ×I)} ≤ C_{n,p,ε} ‖J^{s_+(p)+ε} f‖_{L^p(ℝⁿ)}</span><br>avec s_+(p) = max{0, (n−1)/2 − n/p}." },
+            { num: "Idée", text: "À temps fixé, l'ordre de Sobolev optimal est (n−1)(1/2 − 1/p). Le moyennage en temps gagne 1/p pour p ≥ p_c = 2n/(n−1)." },
+            { num: "Obstruction", text: "L'onde focalisante (Proposition 8.1) montre que s_+(p) est le seuil minimal — on ne peut pas faire mieux." },
+            { num: "Stratégie", text: "Preuve en deux temps : (1) estimation critique sur un anneau de fréquences (Thm 1.2), (2) interpolation et sommation sur les anneaux (Section 7)." }
+        ]
+    },
+    current: {
+        title: "§2 — Courant conservé pour une superposition d'ondes",
+        caption: "Le flux du système symétrique du premier ordre sélectionne un déplacement imaginaire le long d'un rayon lumineux — chaque mode reçoit un poids gaussien.",
+        legend: [
+            { color: '#64b5f6', label: 'Modes d\'onde' },
+            { color: '#ffb74d', label: 'Déplacement imaginaire −iℓ(1,ω)' },
+            { color: '#81c784', label: 'Courant conservé A₀' }
+        ],
+        steps: [
+            { num: "Lemme 2.1", text: "<b>Lemme 2.1</b> — Pour une solution holomorphe 𝒫f_sys = 0 et le déplacement réel q = q(w₁)+q(w₂), le tenseur<br><span class='math'>B = Re Σ_{ℓ=1,2} 𝒵_ℓ ⊗ 𝒵̄_ℓ</span><br>est symétrique, semi-défini positif, et chaque colonne a divergence nulle." },
+            { num: "Preuve", text: "Les champs D_{ℓa} = ∂_{w_{ℓa}} + iV_{ℓa} annihilent X − iq. Le calcul de l'accélération ∇_{𝒵_ℓ} 𝒵̄_m = −iδ_{ℓm} Σ_μ (G†C^μ Ḡ) ∂_{X^μ} donne la divergence nulle après prise de partie réelle." },
+            { num: "Gaussienne", text: "La translation par −iρ(1,ω) multiplie un mode de fréquence ξ par exp(−ρ|ξ| |ξ̂ − ω|²/2). Pour |ξ| ≍ N et ρN ≫ 1, la largeur angulaire est (ρN)^{−1/2}." },
+            { num: "Prop. 2.2", text: "<b>Proposition 2.2 (Courant d'onde)</b> — χ = Σ V_v π_e(u_{κ,v}) m_{κ,v} donne A₀ = χχ* semi-défini positif, (∂Φ)A₀ = 0, et colonnes de A₀^R à divergence nulle." }
+        ]
+    },
+    det: {
+        title: "§3 — Déterminant et intégration par parties",
+        caption: "Le déterminant de Moore du Hessien quaternionique encode la courbure. Le cofacteur a des colonnes à divergence nulle — c'est la clé de l'intégration par parties.",
+        legend: [
+            { color: '#64b5f6', label: 'Hessien H(u)' },
+            { color: '#ffb74d', label: 'Cofacteur C(H(u))' },
+            { color: '#81c784', label: 'Divergence nulle' }
+        ],
+        steps: [
+            { num: "Lemme 3.1", text: "<b>Lemme 3.1 (Calcul du Hessien)</b> — H(u) est hermitien, tr H(u) = Δu. La règle du produit :<br><span class='math'>H(uv) = uH(v) + vH(u) + G(u)G(v)* + G(v)G(u)*</span>" },
+            { num: "Lemme 3.2", text: "<b>Lemme 3.2 (Identités matricielles)</b> — C(A) : B = d/dt det(A+tB)|_{t=0}. Si A ≥ 0, C(A) ≥ 0. Si A singulière, C(A) tue l'image de A.<br>v*C(A)v = det(A|_{v⊥}), et det(A+tvv*) = det A + t v*C(A)v." },
+            { num: "Lemme 3.3", text: "<b>Lemme 3.3 (Divergence du cofacteur)</b> — Σ_{a,α} ē_α ∂_{aα} C(H(u))_{ab} = 0 pour b = 1,…,m. Preuve par polarisation et test sur des exponentielles." },
+            { num: "Green", text: "La formule de Green (3.13) pour un champ à colonnes conservées :<br><span class='math'>∫_Ω (vA:H(u) − uA:H(v)) = ∫_{∂Ω} Re(vΩ*AG(u) − uΩ*AG(v)) dS</span>" }
+        ]
+    },
+    energy: {
+        title: "§4 — Énergie du déterminant et flux au bord",
+        caption: "Le potentiel de Dirichlet u résout det H_fib(λ|Φ|² + u) = λμ. L'énergie F = J_z(u) mesure la profondeur du potentiel contre sa densité.",
+        legend: [
+            { color: '#64b5f6', label: 'Fibre spatiale Ω_z' },
+            { color: '#ffb74d', label: 'Paroi r=0 (flux d\'onde)' },
+            { color: '#81c784', label: 'Énergie F' }
+        ],
+        steps: [
+            { num: "Dirichlet", text: "Sur chaque fibre spatiale : <span class='math'>det H_fib(λ|Φ|²+u) = λμ, u|_{∂} = 0</span>. Le Hessien spatial H_fib est défini positif, le fond B_fib = λH_fib(|Φ|²) est de rang un." },
+            { num: "Énergie", text: "<span class='math'>E_z(v) = (1/λ)∫_{Ω_z} v ∫₀¹ det D_{θv} dθ dξ</span>, <span class='math'>J_z(v) = E_z(v) − ∫ vμ dξ</span>. C'est l'analogue quaternionique de l'énergie d'Aubin–Mabuchi." },
+            { num: "Prop. 4.2", text: "<b>Proposition 4.2 (Bilan d'énergie)</b> — Pour z = (T,τ) :<br><span class='math'>Δ_z F(z) + ∫_{Ω_z} A:Ξ dξ = ∫ ρ G(r)*A_w G(r) δ(r) dξ</span><br>où A:Ξ ≥ 0, donc le terme de bord borne Δ_z F par au-dessus." },
+            { num: "Lemme 4.3", text: "<b>Lemme 4.3 (Comparaison d'énergie)</b> — <span class='math'>F = (n−1)/(n+1) X₀ + (1/(λn(n+1))) ∫ G_fib(u)*C(Du)G_fib(u) dξ</span>. En particulier (n−1)/(n+1) X₀ ≤ F ≤ n/(n+1) X₀." }
+        ]
+    },
+    estimate: {
+        title: "§5–6 — Estimations sur une fibre fixe & propagation",
+        caption: "L'inégalité scalaire Δ_{T,τ}F ≤ C s⁻² e^{−cs/h} F contrôle la croissance de l'énergie. La comparaison des cercles coûte un logarithme par passage.",
+        legend: [
+            { color: '#64b5f6', label: 'Cercle |τ|=2a (onde observée)' },
+            { color: '#ffb74d', label: 'Cercle |τ|=4a (données initiales)' },
+            { color: '#81c784', label: 'Fonction harmonique radiale' }
+        ],
+        steps: [
+            { num: "Prop. 5.1", text: "<b>Proposition 5.1</b> — Pour a = Kh et |τ| = 4a : <span class='math'>F(0,τ) ≤ Ca²‖f‖_{p_c}^{p_c}</span> ; pour |τ| = 2a : <span class='math'>F(T,τ) ≥ ca²‖g_T‖_{p_c}^{p_c}</span> ; et <span class='math'>Δ_z F(T,τ) ≤ V(s)F(T,τ)</span> avec V(s) = Cs⁻²e^{−cs/h}." },
+            { num: "Preuve", text: "Sur la paroi r=0, la gaussienne est petite (décroissance e^{−cs/h}) et le potentiel u/r est contrôlé par une moyenne spatiale de l'onde. À l'intérieur, on inverse la gaussienne sur des boules de rayon h pour retrouver la norme du champ." },
+            { num: "Lemme 6.1", text: "<b>Lemme 6.1</b> — Pour un potentiel V ≥ 0 vérifiant ∫ s log(s/b)V(s) ds ≤ M et sup V ≤ M, la moyenne circulaire H(T,s) satisfait<br><span class='math'>H(0,r) ≥ c(M) (log(r/b)/D²) ∫₁² H(T,b) dT</span>, avec D = log(3/b)." },
+            { num: "Deux passages", text: "Le passage vers l'extérieur (|τ|=2a → |τ|=1) puis vers l'intérieur (|τ|=1 → |τ|=4a) coûte chacun un facteur inverse-log. La fonction harmonique radiale dans le plan est affine en log s." }
+        ]
+    },
+    applications: {
+        title: "§9–12 — Applications : Bochner–Riesz, restriction, Kakeya",
+        caption: "Le lissage local implique les conjectures de Bochner–Riesz, les estimations maximales, les bornes pour la fonction carrée de Stein, la restriction de Fourier, et les conjectures de Kakeya et Nikodym.",
+        legend: [
+            { color: '#64b5f6', label: 'Extension de Fourier' },
+            { color: '#ffb74d', label: 'Tubes de Kakeya' },
+            { color: '#81c784', label: 'Moyennes de Bochner–Riesz' }
+        ],
+        steps: [
+            { num: "Bochner–Riesz", text: "<b>Théorème 10.1</b> — Les moyennes B_R^α = (1−|D|²/R²)_+^α sont uniformément bornées sur L^p pour α > max{0, n|1/p−1/2|−1/2}, comme conjecturé. Pour 2 ≤ p < ∞, les mêmes ordres donnent une borne L^p forte pour le supremum sur tous les rayons." },
+            { num: "Fonction carrée", text: "<b>Théorème 11.1</b> — La fonction carrée de Stein g_{α,δ} vérifie ses bornes conjecturées pour 2 ≤ p < ∞ et α > 1/2 + s_+(p)." },
+            { num: "Restriction", text: "<b>Corollaire 9.3</b> — L'extension de Fourier L^a → L^b est vraie pour b > 2n/(n−1), b > (n+1)/(n−1) a'. La tranche donne les mêmes bornes pour le cône tronqué." },
+            { num: "Kakeya", text: "<b>Corollaire 9.1</b> — L'opérateur maximal de Kakeya K_δ : L^n(ℝⁿ) → L^n(S^{n−1}) a une norme O_ε(δ^{−ε}). En particulier, tout ensemble de Kakeya dans ℝⁿ a la dimension de Hausdorff n." },
+            { num: "Schrödinger", text: "<b>Corollaire 12.1</b> — Lissage local pour l'équation de Schrödinger en n−1 dimensions spatiales, avec l'ordre de Sobolev exact au-dessus de l'exposant critique." }
+        ]
+    },
+    duality: {
+        title: "Dualité Newton ↔ Transport Optimal",
+        caption: "La méthode de Newton est une diffusion dans la métrique du Hessien (courbure de f). Le Transport Optimal est sa généralisation globale et non linéaire — une diffusion dans la métrique de Wasserstein.",
+        legend: [
+            { color: '#64b5f6', label: 'Flot de Newton (local)' },
+            { color: '#ffb74d', label: 'Flot de Wasserstein (global)' },
+            { color: '#81c784', label: 'Géodésique optimale' }
+        ],
+        steps: [
+            { num: "Newton", text: "<b>Méthode de Newton</b> — x_{k+1} = x_k − [Hess f(x_k)]^{−1} ∇f(x_k). C'est une diffusion dans la métrique locale donnée par le Hessien de f : le flot suit les lignes de courbure." },
+            { num: "Transport Optimal", text: "<b>Transport Optimal (OT)</b> — W₂²(μ,ν) = inf_{γ∈Π(μ,ν)} ∫ |x−y|² dγ. Le flot de Wasserstein ∂_t μ_t + ∇·(μ_t ∇φ_t) = 0 est la généralisation globale du flot de Newton dans l'espace des mesures." },
+            { num: "Lien", text: "Le Hessien de la fonctionnelle d'énergie dans l'espace de Wasserstein est le Hessien de la fonction de coût (le Laplacien sur les géodésiques). La méthode de Newton en dimension infinie sur l'espace de Wasserstein donne les équations de Monge–Ampère." },
+            { num: "Dans le papier", text: "Le potentiel u résout det H_fib(λ|Φ|² + u) = λμ — c'est une équation de Monge–Ampère quaternionique. L'énergie d'Aubin–Mabuchi est l'analogue du potentiel de Wasserstein. La méthode de Newton pour résoudre cette équation est une diffusion dans la métrique du Hessien." }
+        ]
+    }
+};
+
+// ======================= THEOREM LIST =======================
+const theoremList = [
+    { id: "thm1.1", tag: "blue", label: "Théorème 1.1", desc: "Local smoothing euclidien — borne L^p espace-temps par s_+(p)+ε dérivées." },
+    { id: "thm1.2", tag: "blue", label: "Théorème 1.2", desc: "Estimation critique sur un anneau de fréquences — puissance log(2+N)^{2/p}." },
+    { id: "lem2.1", tag: "green", label: "Lemme 2.1", desc: "Courant conservé — tenseur symétrique semi-défini positif à colonnes divergentes." },
+    { id: "prop2.2", tag: "green", label: "Prop. 2.2", desc: "Courant d'onde A₀ = χχ* — tangente aux niveaux de Φ." },
+    { id: "lem3.1", tag: "green", label: "Lemme 3.1", desc: "Calcul du Hessien quaternionique — règle du produit." },
+    { id: "lem3.2", tag: "green", label: "Lemme 3.2", desc: "Cofacteur de Moore — identités matricielles." },
+    { id: "lem3.3", tag: "green", label: "Lemme 3.3", desc: "Divergence du cofacteur du Hessien." },
+    { id: "prop4.2", tag: "orange", label: "Prop. 4.2", desc: "Bilan d'énergie — Laplacien de F borné par le flux d'onde." },
+    { id: "lem4.3", tag: "green", label: "Lemme 4.3", desc: "Comparaison d'énergie — F ≍ X₀." },
+    { id: "prop5.1", tag: "orange", label: "Prop. 5.1", desc: "Estimations sur fibre fixe — bornes inf/sup de F et inégalité scalaire." },
+    { id: "lem6.1", tag: "green", label: "Lemme 6.1", desc: "Propagation — comparaison des cercles avec perte logarithmique." },
+    { id: "thm10.1", tag: "blue", label: "Théorème 10.1", desc: "Bochner–Riesz — bornes uniformes L^p pour α > max{0, n|1/p−1/2|−1/2}." },
+    { id: "thm11.1", tag: "blue", label: "Théorème 11.1", desc: "Fonction carrée de Stein — bornes conjecturées pour α > 1/2 + s_+(p)." },
+    { id: "cor9.3", tag: "blue", label: "Corollaire 9.3", desc: "Restriction de Fourier — sphère, paraboloïde, cône tronqué." },
+    { id: "cor9.1", tag: "blue", label: "Corollaire 9.1", desc: "Kakeya — dimension de Hausdorff pleine." },
+    { id: "cor12.1", tag: "blue", label: "Corollaire 12.1", desc: "Lissage local pour Schrödinger." }
+];
+
+// ======================= STATE =======================
+let state = {
+    chapter: 'intro',
+    playing: false,
+    time: 0,
+    speed: 1,
+    lastFrame: 0,
+    recording: false,
+    mediaRecorder: null,
+    chunks: [],
+    particles: []
+};
+
+// ======================= INIT PARTICLES =======================
+function initParticles() {
+    state.particles = [];
+    for (let i = 0; i < 120; i++) {
+        state.particles.push({
+            x: Math.random(),
+            y: Math.random(),
+            vx: (Math.random() - 0.5) * 0.002,
+            vy: (Math.random() - 0.5) * 0.002,
+            r: 1 + Math.random() * 2,
+            phase: Math.random() * Math.PI * 2
+        });
+    }
+}
+
+// ======================= DRAWING FUNCTIONS =======================
+
+function drawIntro(t) {
+    ctx.clearRect(0, 0, W, H);
+    // Background grid
+    ctx.strokeStyle = 'rgba(100,181,246,0.06)';
+    ctx.lineWidth = 1;
+    const gs = 40;
+    for (let x = 0; x < W; x += gs) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += gs) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    const cx = W * 0.5, cy = H * 0.5;
+    const maxR = Math.min(W, H) * 0.38;
+
+    // Wave front — expanding circles
+    for (let k = 0; k < 5; k++) {
+        const phase = (t * 0.5 + k * 0.2) % 1;
+        const r = maxR * phase;
+        const alpha = 1 - phase;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(100,181,246,${alpha * 0.6})`;
+        ctx.lineWidth = 2 + 2 * alpha;
+        ctx.stroke();
+    }
+
+    // Focusing caustic — orange
+    const focusPhase = (t * 0.7) % 1;
+    const focusR = maxR * 0.3 * Math.sin(focusPhase * Math.PI);
+    if (focusR > 1) {
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, focusR);
+        grad.addColorStop(0, 'rgba(255,183,77,0.5)');
+        grad.addColorStop(1, 'rgba(255,183,77,0)');
+        ctx.beginPath();
+        ctx.arc(cx, cy, focusR, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        // Caustic rays
+        ctx.strokeStyle = 'rgba(255,183,77,0.3)';
+        ctx.lineWidth = 1;
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * focusR * 0.2, cy + Math.sin(a) * focusR * 0.2);
+            ctx.lineTo(cx + Math.cos(a) * focusR * 1.5, cy + Math.sin(a) * focusR * 1.5);
+            ctx.stroke();
+        }
+    }
+
+    // L^p norm indicator (green)
+    const normVal = 0.5 + 0.3 * Math.sin(t * 2);
+    ctx.fillStyle = 'rgba(129,199,132,0.15)';
+    ctx.beginPath();
+    ctx.arc(cx + maxR * 0.6, cy - maxR * 0.5, 30 + 10 * normVal, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(129,199,132,0.7)';
+    ctx.font = '600 13px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('‖U(T)f‖_{L^p}', cx + maxR * 0.6, cy - maxR * 0.5 + 5);
+
+    // Title
+    ctx.fillStyle = 'rgba(224,230,237,0.9)';
+    ctx.font = '600 22px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Sogge\'s Local Smoothing Conjecture', cx, 50);
+    ctx.fillStyle = 'rgba(136,146,164,0.8)';
+    ctx.font = '400 14px Inter, sans-serif';
+    ctx.fillText('Théorème 1.1 — Preuve dans toutes les dimensions n ≥ 2', cx, 78);
+}
+
+function drawCurrent(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(100,181,246,0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const cx = W * 0.4, cy = H * 0.5;
+
+    // Wave modes (blue particles)
+    state.particles.forEach(p => {
+        p.x += p.vx * (state.playing ? 1 : 0.3);
+        p.y += p.vy * (state.playing ? 1 : 0.3);
+        if (p.x < 0 || p.x > 1) p.vx *= -1;
+        if (p.y < 0 || p.y > 1) p.vy *= -1;
+        const px = p.x * W;
+        const py = p.y * H;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(100,181,246,${0.3 + 0.3 * Math.sin(t + p.phase)})`;
+        ctx.fill();
+    });
+
+    // Imaginary displacement (orange rays)
+    ctx.strokeStyle = 'rgba(255,183,77,0.4)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2 + t * 0.2;
+        const len = 80 + 30 * Math.sin(t * 1.5 + i);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(angle) * len, cy + Math.sin(angle) * len);
+        ctx.stroke();
+    }
+
+    // Conserved current (green ring)
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 50 + 5 * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(129,199,132,${0.5 + 0.3 * pulse})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Center
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffb74d';
+    ctx.fill();
+
+    // Labels
+    ctx.fillStyle = 'rgba(224,230,237,0.8)';
+    ctx.font = '500 13px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Modes d\'onde — superposition', 20, 30);
+    ctx.fillStyle = 'rgba(255,183,77,0.7)';
+    ctx.fillText('Translation imaginaire −iρ(1,ω)', 20, 52);
+    ctx.fillStyle = 'rgba(129,199,132,0.7)';
+    ctx.fillText('Courant conservé A₀', 20, 74);
+}
+
+function drawDet(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(100,181,246,0.06)';
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const cx = W * 0.5, cy = H * 0.5;
+    const n = 6;
+    const spacing = 70;
+    const startX = cx - (n - 1) * spacing / 2;
+    const startY = cy - (n - 1) * spacing / 2;
+
+    // Hessian matrix visualization
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            const x = startX + j * spacing;
+            const y = startY + i * spacing;
+            const val = 0.5 + 0.5 * Math.sin(t * 1.5 + i * 0.5 + j * 0.7);
+            const isDiag = i === j;
+            ctx.beginPath();
+            ctx.arc(x, y, 16 + 4 * val, 0, Math.PI * 2);
+            ctx.fillStyle = isDiag ? `rgba(100,181,246,${0.3 + 0.4 * val})` : `rgba(255,183,77,${0.2 + 0.3 * val})`;
+            ctx.fill();
+            ctx.strokeStyle = isDiag ? 'rgba(100,181,246,0.6)' : 'rgba(255,183,77,0.4)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
+    }
+
+    // Cofactor (green) — shown as smaller circles on the sides
+    ctx.fillStyle = 'rgba(129,199,132,0.6)';
+    ctx.font = '500 12px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Hessien H(u)', cx, startY - 40);
+    ctx.fillText('Cofacteur C(H(u)) — divergence nulle', cx, startY + n * spacing + 20);
+
+    // Divergence arrows
+    ctx.strokeStyle = 'rgba(129,199,132,0.5)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < n; i++) {
+        const y = startY + i * spacing;
+        const x1 = startX - 40;
+        const x2 = startX - 10;
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+        // Arrowhead
+        ctx.beginPath();
+        ctx.moveTo(x2, y);
+        ctx.lineTo(x2 - 6, y - 4);
+        ctx.lineTo(x2 - 6, y + 4);
+        ctx.fillStyle = 'rgba(129,199,132,0.5)';
+        ctx.fill();
+    }
+
+    // Green flow
+    const flowPhase = t * 0.8;
+    for (let i = 0; i < 15; i++) {
+        const p = (i / 15 + flowPhase) % 1;
+        const y = startY + (n - 1) * spacing * p;
+        ctx.beginPath();
+        ctx.arc(startX - 25, y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(129,199,132,0.7)';
+        ctx.fill();
+    }
+}
+
+function drawEnergy(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(100,181,246,0.06)';
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const cx = W * 0.5, cy = H * 0.5;
+    const s = Math.min(W, H) * 0.18;
+
+    // Fiber (ellipse)
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, s * 1.6, s, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(100,181,246,0.5)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(100,181,246,0.05)';
+    ctx.fill();
+
+    // Wall (r=0) — orange arc
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, s * 1.6, s, 0, -Math.PI * 0.3, Math.PI * 0.3);
+    ctx.strokeStyle = 'rgba(255,183,77,0.8)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Wave flux arrows on the wall
+    for (let i = 0; i < 5; i++) {
+        const a = -Math.PI * 0.3 + (i / 4) * Math.PI * 0.6;
+        const x1 = cx + Math.cos(a) * s * 1.6;
+        const y1 = cy + Math.sin(a) * s;
+        const x2 = cx + Math.cos(a) * s * 2.2;
+        const y2 = cy + Math.sin(a) * s * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = `rgba(255,183,77,${0.4 + 0.3 * Math.sin(t * 3 + i)})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    // Energy density inside (green)
+    for (let i = 0; i < 30; i++) {
+        const a = (i / 30) * Math.PI * 2;
+        const r = s * 0.7 * Math.sqrt((i % 7) / 7);
+        const x = cx + Math.cos(a + t * 0.3) * r * 1.4;
+        const y = cy + Math.sin(a + t * 0.3) * r;
+        ctx.beginPath();
+        ctx.arc(x, y, 3 + 2 * Math.sin(t * 2 + i), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(129,199,132,${0.2 + 0.3 * Math.abs(Math.sin(t + i))})`;
+        ctx.fill();
+    }
+
+    // Labels
+    ctx.fillStyle = 'rgba(224,230,237,0.8)';
+    ctx.font = '500 13px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Fibre spatiale Ω_z', cx, cy + s * 2.2);
+    ctx.fillStyle = 'rgba(255,183,77,0.8)';
+    ctx.fillText('Paroi r=0 — flux d\'onde', cx + s * 2.2, cy + s * 0.5);
+    ctx.fillStyle = 'rgba(129,199,132,0.8)';
+    ctx.fillText('Énergie F = J_z(u)', cx, cy - s * 1.8);
+}
+
+function drawEstimate(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(100,181,246,0.06)';
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const cx = W * 0.5, cy = H * 0.5;
+
+    // Two circles (radii)
+    const rInner = Math.min(W, H) * 0.12;
+    const rOuter = Math.min(W, H) * 0.32;
+
+    // Inner circle — observed wave
+    const pulseIn = 0.8 + 0.2 * Math.sin(t * 2);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rInner * pulseIn, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(100,181,246,0.7)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Outer circle — initial data
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,183,77,0.6)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Radial harmonic function (green)
+    const pathPoints = 60;
+    ctx.beginPath();
+    for (let i = 0; i <= pathPoints; i++) {
+        const a = (i / pathPoints) * Math.PI * 2;
+        const r = rInner + (rOuter - rInner) * (0.5 + 0.5 * Math.sin(t * 1.5 - i * 0.2));
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = 'rgba(129,199,132,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Log-lines (the cost of comparison)
+    for (let k = 0; k < 3; k++) {
+        const angle = (k / 3) * Math.PI * 2 + t * 0.1;
+        const x1 = cx + Math.cos(angle) * rInner;
+        const y1 = cy + Math.sin(angle) * rInner;
+        const x2 = cx + Math.cos(angle) * rOuter;
+        const y2 = cy + Math.sin(angle) * rOuter;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = `rgba(129,199,132,${0.15 + 0.1 * Math.sin(t + k)})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+
+    // Labels
+    ctx.fillStyle = 'rgba(224,230,237,0.8)';
+    ctx.font = '500 13px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('|τ| = 2a — onde observée', cx, cy - rInner - 15);
+    ctx.fillStyle = 'rgba(255,183,77,0.8)';
+    ctx.fillText('|τ| = 4a — données initiales', cx, cy + rOuter + 25);
+    ctx.fillStyle = 'rgba(129,199,132,0.8)';
+    ctx.fillText('Fonction harmonique radiale — log s', cx, cy + rOuter + 48);
+
+    // Time interval annotation
+    ctx.fillStyle = 'rgba(224,230,237,0.6)';
+    ctx.font = '400 12px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('1 ≤ T ≤ 2', 20, H - 30);
+    ctx.fillText('Δ_z F ≤ V(s) F', 20, H - 10);
+}
+
+function drawApplications(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(100,181,246,0.06)';
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const cx = W * 0.5, cy = H * 0.5;
+
+    // Kakeya tubes (orange)
+    for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * Math.PI + t * 0.05;
+        const len = Math.min(W, H) * 0.35;
+        const w = 3;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.rect(-len / 2, -w / 2, len, w);
+        ctx.fillStyle = `rgba(255,183,77,${0.15 + 0.1 * Math.sin(t * 2 + i)})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255,183,77,${0.3 + 0.2 * Math.sin(t + i)})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // Fourier extension — sphere (blue)
+    const sphereR = Math.min(W, H) * 0.15;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sphereR, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(100,181,246,0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Points on the sphere
+    for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 + t * 0.3;
+        const x = cx + Math.cos(a) * sphereR;
+        const y = cy + Math.sin(a) * sphereR;
+        ctx.beginPath();
+        ctx.arc(x, y, 2 + 2 * Math.abs(Math.sin(t * 2 + i)), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(100,181,246,${0.5 + 0.3 * Math.sin(t + i)})`;
+        ctx.fill();
+    }
+
+    // Bochner–Riesz means (green oscillating)
+    const brR = Math.min(W, H) * 0.25;
+    const brPhase = 0.5 + 0.5 * Math.sin(t * 1.2);
+    ctx.beginPath();
+    ctx.arc(cx, cy, brR * (0.8 + 0.2 * brPhase), 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(129,199,132,${0.2 + 0.3 * brPhase})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Labels
+    ctx.fillStyle = 'rgba(224,230,237,0.8)';
+    ctx.font = '500 13px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Kakeya — tubes dans toutes les directions', cx, 40);
+    ctx.fillStyle = 'rgba(100,181,246,0.8)';
+    ctx.fillText('Extension de Fourier — sphère', cx, H - 60);
+    ctx.fillStyle = 'rgba(129,199,132,0.8)';
+    ctx.fillText('Moyennes de Bochner–Riesz', cx, H - 38);
+}
+
+function drawDuality(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(100,181,246,0.06)';
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const cx = W * 0.5, cy = H * 0.5;
+
+    // Left: Newton flow (local)
+    const leftX = W * 0.25;
+    ctx.fillStyle = 'rgba(100,181,246,0.15)';
+    ctx.beginPath();
+    ctx.arc(leftX, cy, 80, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(100,181,246,0.6)';
+    ctx.font = '600 14px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Newton (local)', leftX, cy - 95);
+
+    // Newton trajectory
+    let nx = leftX + 40, ny = cy - 40;
+    for (let i = 0; i < 50; i++) {
+        const grad = 0.05 * Math.sin(nx * 0.05) + 0.05 * Math.cos(ny * 0.05);
+        const hess = 1 + 0.5 * Math.sin(nx * 0.03);
+        nx -= grad / hess;
+        ny -= grad / hess;
+        ctx.beginPath();
+        ctx.arc(nx, ny, 2, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(100,181,246,${0.6 - i * 0.01})`;
+        ctx.fill();
+    }
+
+    // Right: Wasserstein flow (global)
+    const rightX = W * 0.75;
+    ctx.fillStyle = 'rgba(255,183,77,0.12)';
+    ctx.beginPath();
+    ctx.arc(rightX, cy, 80, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,183,77,0.7)';
+    ctx.fillText('Transport Optimal (global)', rightX, cy - 95);
+
+    // Wasserstein geodesics
+    for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + t * 0.2;
+        const x1 = rightX + Math.cos(a) * 30;
+        const y1 = cy + Math.sin(a) * 30;
+        const x2 = rightX + Math.cos(a) * 70;
+        const y2 = cy + Math.sin(a) * 70;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = `rgba(255,183,77,${0.2 + 0.2 * Math.sin(t + i)})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // Moving points
+        const pr = (t * 0.3 + i * 0.1) % 1;
+        const px = x1 + (x2 - x1) * pr;
+        const py = y1 + (y2 - y1) * pr;
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,183,77,0.8)';
+        ctx.fill();
+    }
+
+    // Connecting arrow (green)
+    ctx.beginPath();
+    ctx.moveTo(leftX + 100, cy);
+    ctx.lineTo(rightX - 100, cy);
+    ctx.strokeStyle = 'rgba(129,199,132,0.5)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(129,199,132,0.7)';
+    ctx.font = '500 12px Inter, sans-serif';
+    ctx.fillText('Hessien → Hessien de Wasserstein', cx, cy - 10);
+
+    // Bottom equations
+    ctx.fillStyle = 'rgba(224,230,237,0.7)';
+    ctx.font = '400 12px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('x_{k+1} = x_k − [Hess f(x_k)]^{−1} ∇f(x_k)', leftX, cy + 110);
+    ctx.fillText('∂_t μ_t + ∇·(μ_t ∇φ_t) = 0', rightX, cy + 110);
+}
+
+// ======================= CHAPTER DISPATCH =======================
+const drawFns = {
+    intro: drawIntro,
+    current: drawCurrent,
+    det: drawDet,
+    energy: drawEnergy,
+    estimate: drawEstimate,
+    applications: drawApplications,
+    duality: drawDuality
+};
+
+// ======================= UI UPDATE =======================
+function updateStorytelling() {
+    const s = stories[state.chapter];
+    document.getElementById('storyBox').innerHTML = s.steps.map(step =>
+        `<div class="proof-step"><span class="num">${step.num}</span>${step.text}</div>`
+    ).join('');
+    document.getElementById('caption').innerHTML = `<strong>${s.title}</strong> — ${s.caption}`;
+    document.getElementById('legend').innerHTML = s.legend.map(l =>
+        `<div><span class="swatch" style="background:${l.color}"></span>${l.label}</div>`
+    ).join('');
+}
+
+function renderTheoremList() {
+    document.getElementById('theoremList').innerHTML = theoremList.map(t =>
+        `<div style="padding:4px 0;border-bottom:1px solid var(--border);">
+            <span class="tag ${t.tag}">${t.label}</span>
+            <span style="font-size:0.78rem;color:var(--muted);">${t.desc}</span>
+        </div>`
+    ).join('');
+}
+
+// ======================= ANIMATION LOOP =======================
+function animate(ts) {
+    const dt = (ts - state.lastFrame) / 1000 || 0;
+    state.lastFrame = ts;
+    if (state.playing) {
+        state.time += dt * state.speed;
+    }
+    const fn = drawFns[state.chapter] || drawIntro;
+    fn(state.time);
+    requestAnimationFrame(animate);
+}
+
+// ======================= EVENT LISTENERS =======================
+document.getElementById('chapterSelect').addEventListener('change', e => {
+    state.chapter = e.target.value;
+    state.time = 0;
+    updateStorytelling();
+});
+
+document.getElementById('playBtn').addEventListener('click', function() {
+    state.playing = !state.playing;
+    this.textContent = state.playing ? '⏸ Pause' : '▶ Play';
+    this.classList.toggle('active', state.playing);
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+    state.time = 0;
+    state.playing = false;
+    document.getElementById('playBtn').textContent = '▶ Play';
+    document.getElementById('playBtn').classList.remove('active');
+    initParticles();
+});
+
+document.getElementById('speedSlider').addEventListener('input', e => {
+    state.speed = parseFloat(e.target.value);
+});
+
+// Recording
+document.getElementById('recBtn').addEventListener('click', () => {
+    if (!canvas.captureStream) {
+        document.getElementById('status').textContent = 'captureStream non supporté.';
+        return;
+    }
+    const stream = canvas.captureStream(30);
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : 'video/webm';
+    state.mediaRecorder = new MediaRecorder(stream, { mimeType });
+    state.chunks = [];
+    state.mediaRecorder.ondataavailable = e => {
+        if (e.data.size > 0) state.chunks.push(e.data);
+    };
+    state.mediaRecorder.onstop = () => {
+        const blob = new Blob(state.chunks, { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sogge-${state.chapter}-${Date.now()}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+        document.getElementById('status').textContent = 'Vidéo enregistrée.';
+        document.getElementById('recBtn').style.display = '';
+        document.getElementById('stopRecBtn').style.display = 'none';
+        document.getElementById('recording-dot').style.display = 'none';
+        state.recording = false;
+    };
+    state.mediaRecorder.start();
+    state.recording = true;
+    document.getElementById('recBtn').style.display = 'none';
+    document.getElementById('stopRecBtn').style.display = '';
+    document.getElementById('recording-dot').style.display = 'inline-block';
+    document.getElementById('status').textContent = 'Enregistrement en cours…';
+});
+
+document.getElementById('stopRecBtn').addEventListener('click', () => {
+    if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+        state.mediaRecorder.stop();
+    }
+});
+
+// ======================= INIT =======================
+resize();
+initParticles();
+renderTheoremList();
+updateStorytelling();
+state.playing = true;
+document.getElementById('playBtn').textContent = '⏸ Pause';
+document.getElementById('playBtn').classList.add('active');
+requestAnimationFrame(animate);
+
+// Handle canvas resize
+window.addEventListener('resize', () => {
+    resize();
+});
+</script>
+</body>
+</html>
