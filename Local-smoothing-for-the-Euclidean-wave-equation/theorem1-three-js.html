@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Smoothing — Onde Euclidienne · 2D & Fluid Three.js</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --bg: #0b0e14;
+            --panel: #13171f;
+            --border: #2a3140;
+            --accent: #64b5f6;
+            --accent2: #ffb74d;
+            --text: #e0e6ed;
+            --muted: #8892a4;
+            --success: #81c784;
+            --danger: #e57373;
+            --cyan: #26c6da;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+        #sidebar {
+            width: 360px;
+            min-width: 360px;
+            background: var(--panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 18px;
+            gap: 14px;
+        }
+        #sidebar h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: -0.02em;
+            line-height: 1.3;
+        }
+        #sidebar h1 span { color: var(--muted); font-weight: 400; font-size: 0.82rem; display: block; margin-top: 4px; }
+        .section {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            background: rgba(255,255,255,0.02);
+        }
+        .section h2 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: rgba(100,181,246,0.08);
+            color: var(--text);
+            font-size: 0.82rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 5px;
+        }
+        .btn:hover { background: rgba(100,181,246,0.18); border-color: var(--accent); }
+        .btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+        .btn.success { background: rgba(129,199,132,0.12); border-color: var(--success); }
+        .btn.success:hover { background: rgba(129,199,132,0.25); }
+        .btn.danger { background: rgba(229,115,115,0.12); border-color: var(--danger); }
+        .btn.cyan { background: rgba(38,198,218,0.12); border-color: var(--cyan); }
+        .btn.cyan:hover { background: rgba(38,198,218,0.25); }
+        #main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+        #view-tabs {
+            display: flex;
+            gap: 0;
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+            padding: 0 12px;
+            flex-shrink: 0;
+        }
+        .tab {
+            padding: 12px 20px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--muted);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            background: none;
+            border-top: none;
+            border-left: none;
+            border-right: none;
+        }
+        .tab:hover { color: var(--text); }
+        .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+        #view-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        .view {
+            position: absolute;
+            inset: 0;
+            display: none;
+        }
+        .view.active { display: block; }
+        canvas { display: block; width: 100%; height: 100%; }
+        #caption {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(11,14,20,0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 18px;
+            font-size: 0.82rem;
+            color: var(--text);
+            max-width: 85%;
+            text-align: center;
+            line-height: 1.5;
+            pointer-events: none;
+            z-index: 10;
+        }
+        #caption strong { color: var(--accent2); }
+        #legend {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(11,14,20,0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.75rem;
+            color: var(--muted);
+            line-height: 1.8;
+            z-index: 10;
+        }
+        #legend .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+        .scroll-box {
+            max-height: 180px;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            line-height: 1.55;
+            color: var(--muted);
+        }
+        .scroll-box::-webkit-scrollbar { width: 4px; }
+        .scroll-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+        .proof-step {
+            padding: 7px 9px;
+            margin: 5px 0;
+            border-left: 3px solid var(--accent);
+            background: rgba(100,181,246,0.04);
+            border-radius: 0 6px 6px 0;
+            font-size: 0.8rem;
+        }
+        .proof-step .num { color: var(--accent); font-weight: 700; margin-right: 5px; }
+        .math { font-family: 'Georgia', serif; font-style: italic; color: var(--accent2); }
+        .row { display: flex; gap: 6px; align-items: center; }
+        .row > * { flex: 1; }
+        .small { font-size: 0.72rem; color: var(--muted); }
+        select, input[type=range] {
+            width: 100%;
+            padding: 7px 9px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.82rem;
+        }
+        input[type=range] { padding: 0; accent-color: var(--accent); }
+        #status { font-size: 0.72rem; color: var(--muted); text-align: center; min-height: 16px; }
+        #recording-dot {
+            display: none;
+            width: 9px; height: 9px;
+            border-radius: 50%;
+            background: var(--danger);
+            animation: pulse 1s infinite;
+            margin-right: 5px;
+        }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+        .param-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 6px 0;
+            font-size: 0.78rem;
+            color: var(--muted);
+        }
+        .param-row span.value { color: var(--accent); font-weight: 600; min-width: 36px; text-align: right; }
+        #hud-2d, #hud-3d {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(11,14,20,0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.75rem;
+            color: var(--muted);
+            line-height: 1.7;
+            z-index: 10;
+            pointer-events: none;
+        }
+        #hud-2d strong, #hud-3d strong { color: var(--accent); }
+        .tag {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-right: 4px;
+        }
+        .tag.blue { background: rgba(100,181,246,0.15); color: var(--accent); }
+        .tag.orange { background: rgba(255,183,77,0.15); color: var(--accent2); }
+        .tag.green { background: rgba(129,199,132,0.15); color: var(--success); }
+        .tag.cyan { background: rgba(38,198,218,0.15); color: var(--cyan); }
+    </style>
+</head>
+<body>
+
+<!-- ======================= SIDEBAR ======================= -->
+<div id="sidebar">
+    <h1>Local Smoothing
+        <span>Onde Euclidienne · Sogge · Visualisation 2D & Fluid</span>
+    </h1>
+
+    <div class="section">
+        <h2>Mode de visualisation</h2>
+        <button class="btn active" id="tabBtn2d" data-view="wave2d">📊 Onde 2D (équation des ondes)</button>
+        <button class="btn cyan" id="tabBtn3d" data-view="fluid3d">🌊 Fluid Three.js (eau)</button>
+        <button class="btn" id="tabBtnProof" data-view="proof">📐 Storytelling preuve</button>
+    </div>
+
+    <div class="section">
+        <h2>Paramètres de l'onde</h2>
+        <div class="param-row">
+            <label>Fréquence N</label>
+            <span class="value" id="valN">8</span>
+        </div>
+        <input type="range" id="freqSlider" min="2" max="24" step="1" value="8">
+        <div class="param-row">
+            <label>Amortissement</label>
+            <span class="value" id="valDamp">0.02</span>
+        </div>
+        <input type="range" id="dampSlider" min="0" max="0.08" step="0.005" value="0.02">
+        <div class="param-row">
+            <label>Nombre de sources</label>
+            <span class="value" id="valSources">3</span>
+        </div>
+        <input type="range" id="srcSlider" min="1" max="8" step="1" value="3">
+        <div class="param-row">
+            <label>Gain local (ε)</label>
+            <span class="value" id="valEps">0.15</span>
+        </div>
+        <input type="range" id="epsSlider" min="0" max="0.5" step="0.01" value="0.15">
+    </div>
+
+    <div class="section">
+        <h2>Animation</h2>
+        <div class="row">
+            <button class="btn" id="playBtn">⏸ Pause</button>
+            <button class="btn" id="resetBtn">↺ Reset</button>
+        </div>
+        <div class="row" style="margin-top:6px;">
+            <label class="small">Vitesse</label>
+            <input type="range" id="speedSlider" min="0.2" max="3" step="0.1" value="1">
+        </div>
+        <button class="btn success" id="impulseBtn" style="margin-top:8px;">⚡ Impulse focalisante</button>
+        <button class="btn" id="planeWaveBtn">⇢ Onde plane</button>
+        <button class="btn" id="focusBtn">◎ Focus (caustique)</button>
+    </div>
+
+    <div class="section">
+        <h2>Storytelling</h2>
+        <div id="storyBox" class="scroll-box"></div>
+    </div>
+
+    <div class="section">
+        <h2>Théorème 1.1</h2>
+        <div class="proof-step">
+            <span class="num">Thm</span>
+            <span class="math">‖U(T)f‖_{L^p(ℝⁿ×I)} ≤ C ‖J^{s₊(p)+ε} f‖_{L^p}</span>
+        </div>
+        <div class="small" style="margin-top:6px;line-height:1.5;">
+            s₊(p) = max{0, (n−1)/2 − n/p}<br>
+            Gain temporel ≈ 1/p pour p ≥ p_c = 2n/(n−1)
+        </div>
+    </div>
+</div>
+
+<!-- ======================= MAIN ======================= -->
+<div id="main">
+    <div id="view-tabs">
+        <button class="tab active" data-view="wave2d">Onde 2D — Graphique</button>
+        <button class="tab" data-view="fluid3d">Fluid Three.js — Eau</button>
+        <button class="tab" data-view="proof">Preuve animée</button>
+    </div>
+
+    <div id="view-area">
+        <!-- ===== 2D WAVE VIEW ===== -->
+        <div class="view active" id="view-wave2d">
+            <canvas id="canvas2d"></canvas>
+            <div id="hud-2d">
+                <strong>Équation des ondes</strong> · ∂²u/∂t² = c² Δu<br>
+                <span id="hud2d-info">t = 0.00 · max |u| = 0.00 · énergie ≈ 0</span>
+            </div>
+            <div id="legend">
+                <div><span class="swatch" style="background:#64b5f6"></span>Front d'onde</div>
+                <div><span class="swatch" style="background:#ffb74d"></span>Caustique / focus</div>
+                <div><span class="swatch" style="background:#81c784"></span>Énergie locale</div>
+                <div><span class="swatch" style="background:#e57373"></span>Norme L<sup>p</sup> instantanée</div>
+            </div>
+            <div id="caption"><strong>Onde Euclidienne 2D</strong> — Propagation, interférence et focalisation. Le gain de lissage local apparaît quand on moyenne en temps.</div>
+        </div>
+
+        <!-- ===== 3D FLUID VIEW ===== -->
+        <div class="view" id="view-fluid3d">
+            <div id="three-container" style="width:100%;height:100%;"></div>
+            <div id="hud-3d">
+                <strong>Surface fluide</strong> · Three.js<br>
+                <span id="hud3d-info">t = 0.00 · hauteur max = 0.00</span>
+            </div>
+            <div id="legend" style="top:auto;bottom:70px;">
+                <div><span class="swatch" style="background:#26c6da"></span>Surface d'eau</div>
+                <div><span class="swatch" style="background:#64b5f6"></span>Ondes incidentes</div>
+                <div><span class="swatch" style="background:#ffb74d"></span>Zones de focus</div>
+            </div>
+            <div id="caption"><strong>Fluid Three.js</strong> — Surface d'eau pilotée par l'équation des ondes euclidienne. Cliquez pour créer une source.</div>
+        </div>
+
+        <!-- ===== PROOF VIEW ===== -->
+        <div class="view" id="view-proof">
+            <canvas id="canvasProof"></canvas>
+            <div id="caption"><strong>Storytelling</strong> — Parcours animé de la preuve de Sogge.</div>
+            <div id="legend"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ============================================================
+   ÉTAT GLOBAL
+   ============================================================ */
+const state = {
+    view: 'wave2d',
+    playing: true,
+    time: 0,
+    speed: 1,
+    N: 8,
+    damp: 0.02,
+    sources: 3,
+    eps: 0.15,
+    lastFrame: 0,
+    impulseMode: 'focus', // 'focus' | 'plane' | 'multi'
+    // 2D wave field
+    grid: null,
+    gridW: 0,
+    gridH: 0,
+    u: null,      // height
+    v: null,      // velocity
+    // Three.js
+    three: null,
+    // proof
+    proofT: 0
+};
+
+/* ============================================================
+   WAVE 2D SIMULATION (finite difference)
+   ============================================================ */
+function initWave2D(w, h) {
+    // simulation grid (lower res for speed)
+    const gw = Math.min(160, Math.floor(w / 4));
+    const gh = Math.min(120, Math.floor(h / 4));
+    state.gridW = gw;
+    state.gridH = gh;
+    state.u = new Float32Array(gw * gh);
+    state.v = new Float32Array(gw * gh);
+    state.prevU = new Float32Array(gw * gh);
+    seedWaveSources();
+}
+
+function seedWaveSources() {
+    const { gridW: gw, gridH: gh, u, v, sources, impulseMode } = state;
+    u.fill(0);
+    v.fill(0);
+    if (state.prevU) state.prevU.fill(0);
+
+    if (impulseMode === 'plane') {
+        // plane wave from left
+        for (let y = 0; y < gh; y++) {
+            for (let x = 0; x < 8; x++) {
+                const i = y * gw + x;
+                u[i] = Math.sin(y * 0.3) * 0.8;
+                v[i] = 0;
+            }
+        }
+    } else if (impulseMode === 'focus') {
+        // circular focusing wave (incoming spherical)
+        const cx = gw * 0.5, cy = gh * 0.5;
+        const R = Math.min(gw, gh) * 0.38;
+        for (let y = 0; y < gh; y++) {
+            for (let x = 0; x < gw; x++) {
+                const dx = x - cx, dy = y - cy;
+                const r = Math.sqrt(dx * dx + dy * dy);
+                const ring = Math.exp(-Math.pow((r - R) / 3.5, 2));
+                // radial velocity inward → focuses at center
+                const i = y * gw + x;
+                u[i] = ring * 1.2;
+                if (r > 0.5) {
+                    v[i] = -ring * 0.6; // inward
+                }
+            }
+        }
+    } else {
+        // multi point sources
+        for (let s = 0; s < sources; s++) {
+            const sx = (0.2 + 0.6 * Math.random()) * gw | 0;
+            const sy = (0.2 + 0.6 * Math.random()) * gh | 0;
+            const amp = 0.8 + Math.random() * 0.6;
+            for (let y = Math.max(0, sy - 6); y < Math.min(gh, sy + 7); y++) {
+                for (let x = Math.max(0, sx - 6); x < Math.min(gw, sx + 7); x++) {
+                    const d2 = (x - sx) ** 2 + (y - sy) ** 2;
+                    const i = y * gw + x;
+                    u[i] += amp * Math.exp(-d2 / 8);
+                }
+            }
+        }
+    }
+}
+
+function stepWave2D(dt) {
+    const { gridW: gw, gridH: gh, u, v, damp, N } = state;
+    const c2 = (0.35 + N * 0.02); // wave speed linked to frequency param
+    const c2dt = c2 * dt;
+    const dampF = 1 - damp;
+
+    // velocity Verlet / leapfrog style
+    // compute laplacian and update v, then u
+    for (let y = 1; y < gh - 1; y++) {
+        for (let x = 1; x < gw - 1; x++) {
+            const i = y * gw + x;
+            const lap = u[i - 1] + u[i + 1] + u[i - gw] + u[i + gw] - 4 * u[i];
+            v[i] = (v[i] + c2dt * lap) * dampF;
+        }
+    }
+    // absorbing-ish boundaries (simple)
+    for (let x = 0; x < gw; x++) {
+        v[x] *= 0.92;
+        v[(gh - 1) * gw + x] *= 0.92;
+    }
+    for (let y = 0; y < gh; y++) {
+        v[y * gw] *= 0.92;
+        v[y * gw + gw - 1] *= 0.92;
+    }
+    for (let i = 0; i < gw * gh; i++) {
+        u[i] += v[i] * dt * 60; // scale
+    }
+}
+
+function drawWave2D(ctx, W, H, t) {
+    ctx.clearRect(0, 0, W, H);
+    // background
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0a1018');
+    bg.addColorStop(1, '#0d1520');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    if (!state.u) return;
+
+    const { gridW: gw, gridH: gh, u, v, eps } = state;
+    const cellW = W / gw;
+    const cellH = H / gh;
+
+    // find max for normalization
+    let maxU = 1e-6, energy = 0, lpSum = 0;
+    const p = 3; // sample Lp
+    for (let i = 0; i < gw * gh; i++) {
+        const a = Math.abs(u[i]);
+        if (a > maxU) maxU = a;
+        energy += u[i] * u[i] + v[i] * v[i];
+        lpSum += Math.pow(a, p);
+    }
+    const lpNorm = Math.pow(lpSum / (gw * gh), 1 / p);
+
+    // draw field as colored cells + height shading
+    for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) {
+            const i = y * gw + x;
+            const val = u[i] / maxU;
+            const abs = Math.abs(val);
+            // blue for positive, orange for negative, green intensity for energy
+            let r, g, b, a;
+            if (val > 0) {
+                r = 40 + 80 * abs;
+                g = 120 + 100 * abs;
+                b = 180 + 75 * abs;
+            } else {
+                r = 180 + 75 * abs;
+                g = 120 + 60 * abs;
+                b = 40 + 40 * abs;
+            }
+            // highlight focus region (center energy)
+            const cx = gw * 0.5, cy = gh * 0.5;
+            const dist = Math.hypot(x - cx, y - cy) / Math.min(gw, gh);
+            if (dist < 0.12 && abs > 0.3) {
+                r = Math.min(255, r + 80);
+                g = Math.min(255, g + 40);
+            }
+            a = 0.15 + 0.85 * Math.min(1, abs * 1.4);
+            ctx.fillStyle = `rgba(${r|0},${g|0},${b|0},${a})`;
+            ctx.fillRect(x * cellW, y * cellH, cellW + 0.5, cellH + 0.5);
+        }
+    }
+
+    // contour lines (iso-levels)
+    ctx.strokeStyle = 'rgba(224,230,237,0.12)';
+    ctx.lineWidth = 1;
+    const levels = [-0.6, -0.3, 0.3, 0.6];
+    for (const lv of levels) {
+        ctx.beginPath();
+        let started = false;
+        for (let y = 1; y < gh - 1; y++) {
+            for (let x = 1; x < gw - 1; x++) {
+                const i = y * gw + x;
+                const val = u[i] / maxU;
+                if (Math.abs(val - lv) < 0.08) {
+                    const px = (x + 0.5) * cellW;
+                    const py = (y + 0.5) * cellH;
+                    if (!started) { ctx.moveTo(px, py); started = true; }
+                    else ctx.lineTo(px, py);
+                }
+            }
+        }
+        ctx.stroke();
+    }
+
+    // center crosshair (focus point)
+    const fcx = W * 0.5, fcy = H * 0.5;
+    ctx.strokeStyle = 'rgba(255,183,77,0.5)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(fcx - 20, fcy); ctx.lineTo(fcx + 20, fcy);
+    ctx.moveTo(fcx, fcy - 20); ctx.lineTo(fcx, fcy + 20);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // L^p gauge
+    const barW = 140, barH = 8;
+    const bx = W - barW - 24, by = H - 48;
+    ctx.fillStyle = 'rgba(20,24,32,0.8)';
+    ctx.beginPath();
+    ctx.roundRect(bx - 8, by - 22, barW + 16, 40, 8);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(136,146,164,0.9)';
+    ctx.font = '10px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('‖u(·,t)‖_{L^p}  (p=3)', bx, by - 8);
+    ctx.fillStyle = 'rgba(100,181,246,0.2)';
+    ctx.fillRect(bx, by, barW, barH);
+    const fill = Math.min(1, lpNorm * 2.5);
+    const grad = ctx.createLinearGradient(bx, 0, bx + barW, 0);
+    grad.addColorStop(0, '#64b5f6');
+    grad.addColorStop(0.7, '#ffb74d');
+    grad.addColorStop(1, '#e57373');
+    ctx.fillStyle = grad;
+    ctx.fillRect(bx, by, barW * fill, barH);
+
+    // time-averaged indicator (local smoothing idea)
+    const avgGain = 1 - Math.exp(-state.eps * 3);
+    ctx.fillStyle = 'rgba(129,199,132,0.85)';
+    ctx.font = '10px Inter, sans-serif';
+    ctx.fillText(`gain moy. temporel ≈ ${(avgGain * 100)|0}%  (ε=${state.eps.toFixed(2)})`, bx, by + 22);
+
+    // update HUD
+    document.getElementById('hud2d-info').textContent =
+        `t = ${t.toFixed(2)} · max |u| = ${maxU.toFixed(3)} · E ≈ ${energy.toFixed(1)} · ‖u‖ₚ ≈ ${lpNorm.toFixed(3)}`;
+}
+
+/* ============================================================
+   THREE.JS FLUID SURFACE
+   ============================================================ */
+function initThreeJS(container) {
+    const W = container.clientWidth;
+    const H = container.clientHeight;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a1018);
+    scene.fog = new THREE.FogExp2(0x0a1018, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(45, W / H, 0.1, 200);
+    camera.position.set(0, 28, 42);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(W, H);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    // lights
+    const amb = new THREE.AmbientLight(0x334455, 0.6);
+    scene.add(amb);
+    const dir = new THREE.DirectionalLight(0xaaccff, 0.9);
+    dir.position.set(10, 30, 15);
+    scene.add(dir);
+    const point = new THREE.PointLight(0x26c6da, 0.8, 80);
+    point.position.set(0, 12, 0);
+    scene.add(point);
+    const point2 = new THREE.PointLight(0xffb74d, 0.4, 60);
+    point2.position.set(-15, 8, -10);
+    scene.add(point2);
+
+    // water mesh — high-res plane
+    const res = 96;
+    const size = 48;
+    const geo = new THREE.PlaneGeometry(size, size, res, res);
+    geo.rotateX(-Math.PI / 2);
+
+    // custom shader material for water look
+    const mat = new THREE.MeshStandardMaterial({
+        color: 0x1a6a8a,
+        metalness: 0.35,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        flatShading: false
+    });
+
+    const water = new THREE.Mesh(geo, mat);
+    water.position.y = 0;
+    scene.add(water);
+
+    // grid helper under water
+    const grid = new THREE.GridHelper(size, 24, 0x1a3040, 0x122030);
+    grid.position.y = -0.05;
+    scene.add(grid);
+
+    // floating particles
+    const pCount = 200;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * size * 0.9;
+        pPos[i * 3 + 1] = 1 + Math.random() * 3;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * size * 0.9;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0x64b5f6, size: 0.15, transparent: true, opacity: 0.6 });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    // wave height field for the mesh (same resolution as geometry)
+    const segs = res + 1;
+    const heights = new Float32Array(segs * segs);
+    const velocities = new Float32Array(segs * segs);
+
+    // seed initial focusing wave
+    const half = size / 2;
+    for (let j = 0; j < segs; j++) {
+        for (let i = 0; i < segs; i++) {
+            const x = (i / res) * size - half;
+            const z = (j / res) * size - half;
+            const r = Math.sqrt(x * x + z * z);
+            const R = 14;
+            const ring = Math.exp(-Math.pow((r - R) / 1.8, 2));
+            const idx = j * segs + i;
+            heights[idx] = ring * 2.2;
+            velocities[idx] = -ring * 0.35;
+        }
+    }
+
+    // click to add impulse
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObject(water);
+        if (hits.length) {
+            const p = hits[0].point;
+            addRipple(p.x, p.z, 2.5);
+        }
+    });
+
+    function addRipple(wx, wz, amp) {
+        const half = size / 2;
+        for (let j = 0; j < segs; j++) {
+            for (let i = 0; i < segs; i++) {
+                const x = (i / res) * size - half;
+                const z = (j / res) * size - half;
+                const d2 = (x - wx) ** 2 + (z - wz) ** 2;
+                const idx = j * segs + i;
+                heights[idx] += amp * Math.exp(-d2 / 3.5);
+            }
+        }
+    }
+
+    function stepFluid(dt) {
+        const c2 = 18 + state.N * 1.5;
+        const dampF = 1 - state.damp * 1.5;
+        // laplacian on height grid
+        for (let j = 1; j < segs - 1; j++) {
+            for (let i = 1; i < segs - 1; i++) {
+                const idx = j * segs + i;
+                const lap = heights[idx - 1] + heights[idx + 1] + heights[idx - segs] + heights[idx + segs] - 4 * heights[idx];
+                velocities[idx] = (velocities[idx] + c2 * lap * dt) * dampF;
+            }
+        }
+        // soft boundaries
+        for (let i = 0; i < segs; i++) {
+            velocities[i] *= 0.9;
+            velocities[(segs - 1) * segs + i] *= 0.9;
+            velocities[i * segs] *= 0.9;
+            velocities[i * segs + segs - 1] *= 0.9;
+        }
+        for (let i = 0; i < segs * segs; i++) {
+            heights[i] += velocities[i] * dt;
+        }
+    }
+
+    function updateMesh() {
+        const pos = geo.attributes.position;
+        let maxH = 0;
+        for (let j = 0; j < segs; j++) {
+            for (let i = 0; i < segs; i++) {
+                const idx = j * segs + i;
+                // PlaneGeometry after rotateX: y is up, indices match
+                const vi = idx;
+                const h = heights[idx];
+                pos.setY(vi, h);
+                if (Math.abs(h) > maxH) maxH = Math.abs(h);
+            }
+        }
+        pos.needsUpdate = true;
+        geo.computeVertexNormals();
+        return maxH;
+    }
+
+    // orbit-ish auto camera
+    let camAngle = 0.4;
+
+    state.three = {
+        scene, camera, renderer, water, geo, heights, velocities,
+        particles, segs, size, res, stepFluid, updateMesh, addRipple,
+        camAngle, container
+    };
+
+    // resize
+    const onResize = () => {
+        const w = container.clientWidth, h = container.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', onResize);
+
+    return state.three;
+}
+
+function drawFluid3D(t, dt) {
+    const th = state.three;
+    if (!th) return;
+
+    if (state.playing) {
+        th.stepFluid(dt * state.speed * 0.016 * 4);
+    }
+    const maxH = th.updateMesh();
+
+    // gentle camera orbit
+    th.camAngle += 0.08 * dt * state.speed;
+    const r = 42;
+    th.camera.position.x = Math.sin(th.camAngle) * r * 0.7;
+    th.camera.position.z = Math.cos(th.camAngle) * r;
+    th.camera.position.y = 22 + 6 * Math.sin(th.camAngle * 0.5);
+    th.camera.lookAt(0, 0, 0);
+
+    // animate particles
+    const pPos = th.particles.geometry.attributes.position;
+    for (let i = 0; i < pPos.count; i++) {
+        let y = pPos.getY(i);
+        y += Math.sin(t * 2 + i) * 0.01;
+        if (y > 5) y = 1;
+        pPos.setY(i, y);
+    }
+    pPos.needsUpdate = true;
+
+    // color shift based on energy
+    const intensity = Math.min(1, maxH / 3);
+    th.water.material.color.setRGB(
+        0.08 + 0.15 * intensity,
+        0.35 + 0.2 * intensity,
+        0.48 + 0.25 * (1 - intensity)
+    );
+    th.water.material.emissive = new THREE.Color(0x0a2030).multiplyScalar(intensity * 0.3);
+
+    th.renderer.render(th.scene, th.camera);
+
+    document.getElementById('hud3d-info').textContent =
+        `t = ${t.toFixed(2)} · hauteur max = ${maxH.toFixed(3)} · N=${state.N}`;
+}
+
+/* ============================================================
+   PROOF CANVAS (simplified storytelling view)
+   ============================================================ */
+function drawProof(ctx, W, H, t) {
+    ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0a1018');
+    bg.addColorStop(1, '#0d1520');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // grid
+    ctx.strokeStyle = 'rgba(100,181,246,0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const cx = W * 0.5, cy = H * 0.48;
+    const maxR = Math.min(W, H) * 0.32;
+
+    // expanding wave fronts
+    for (let k = 0; k < 6; k++) {
+        const phase = (t * 0.4 + k * 0.15) % 1;
+        const r = maxR * (0.15 + phase * 0.85);
+        const alpha = (1 - phase) * 0.55;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(100,181,246,${alpha})`;
+        ctx.lineWidth = 1.5 + alpha * 2;
+        ctx.stroke();
+    }
+
+    // focus caustic
+    const focusR = maxR * 0.22 * (0.6 + 0.4 * Math.sin(t * 2));
+    const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, focusR * 2);
+    rg.addColorStop(0, 'rgba(255,183,77,0.45)');
+    rg.addColorStop(0.5, 'rgba(255,183,77,0.12)');
+    rg.addColorStop(1, 'rgba(255,183,77,0)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, focusR * 2, 0, Math.PI * 2);
+    ctx.fillStyle = rg;
+    ctx.fill();
+
+    // rays
+    ctx.strokeStyle = 'rgba(255,183,77,0.25)';
+    ctx.lineWidth = 1;
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8);
+        ctx.lineTo(cx + Math.cos(a) * maxR * 0.9, cy + Math.sin(a) * maxR * 0.9);
+        ctx.stroke();
+    }
+
+    // formula
+    ctx.fillStyle = 'rgba(224,230,237,0.9)';
+    ctx.font = '600 16px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Sogge — Local Smoothing', cx, 42);
+    ctx.fillStyle = 'rgba(136,146,164,0.85)';
+    ctx.font = '13px Inter, sans-serif';
+    ctx.fillText('‖U(T)f‖_{Lᵖ(ℝⁿ×I)}  ≤  C  ‖J^{s₊(p)+ε} f‖_{Lᵖ}', cx, 68);
+
+    // energy rings
+    const pulse = 0.5 + 0.5 * Math.sin(t * 1.8);
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * 0.55, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(129,199,132,${0.25 + 0.25 * pulse})`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+}
+
+/* ============================================================
+   STORYTELLING DATA
+   ============================================================ */
+const stories = {
+    wave2d: {
+        steps: [
+            { num: "Éq.", text: "Équation des ondes euclidienne : <span class='math'>∂²u/∂t² = c² Δu</span> en dimension 2." },
+            { num: "Focus", text: "Une onde circulaire entrante se focalise au centre — la norme L<sup>p</sup> explose localement (caustique)." },
+            { num: "Thm 1.1", text: "Le moyennage en temps contrôle cette explosion avec seulement s₊(p)+ε dérivées." },
+            { num: "Gain", text: "Pour p ≥ p_c = 2n/(n−1), le gain est presque 1/p par rapport à l'estimée à temps fixé." }
+        ]
+    },
+    fluid3d: {
+        steps: [
+            { num: "Fluid", text: "Surface d'eau = graphe d'une solution de l'équation des ondes (hauteur = u(x,z,t))." },
+            { num: "Click", text: "Cliquez sur la surface pour ajouter une source (impulsion locale)." },
+            { num: "Interf.", text: "Les interférences et la focalisation apparaissent naturellement — analogue 3D du phénomène étudié." },
+            { num: "Lissage", text: "La dissipation et le moyennage temporel illustrent l'idée de local smoothing." }
+        ]
+    },
+    proof: {
+        steps: [
+            { num: "Thm 1.1", text: "<b>Local smoothing</b> — ‖U(T)f‖_{L^p(ℝⁿ×I)} ≤ C ‖J^{s₊(p)+ε} f‖_{L^p}." },
+            { num: "§2", text: "Courant conservé via système symétrique + déplacement imaginaire → poids gaussien angulaire." },
+            { num: "§3–4", text: "Déterminant de Moore du Hessien quaternionique + énergie d'Aubin–Mabuchi." },
+            { num: "§5–6", text: "Inégalité scalaire ΔF ≤ V(s)F et comparaison de cercles (perte log)." }
+        ]
+    }
+};
+
+function updateStory() {
+    const s = stories[state.view] || stories.wave2d;
+    document.getElementById('storyBox').innerHTML = s.steps.map(st =>
+        `<div class="proof-step"><span class="num">${st.num}</span>${st.text}</div>`
+    ).join('');
+}
+
+/* ============================================================
+   VIEW SWITCHING
+   ============================================================ */
+function setView(name) {
+    state.view = name;
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('#sidebar [data-view]').forEach(b => b.classList.remove('active'));
+
+    const viewEl = document.getElementById('view-' + name);
+    if (viewEl) viewEl.classList.add('active');
+
+    document.querySelectorAll(`.tab[data-view="${name}"]`).forEach(t => t.classList.add('active'));
+    document.querySelectorAll(`#sidebar [data-view="${name}"]`).forEach(b => b.classList.add('active'));
+
+    // init three on first show
+    if (name === 'fluid3d' && !state.three) {
+        const container = document.getElementById('three-container');
+        initThreeJS(container);
+    }
+    // re-init 2d grid on show if needed
+    if (name === 'wave2d') {
+        const c = document.getElementById('canvas2d');
+        const rect = c.parentElement.getBoundingClientRect();
+        if (!state.u || state.gridW < 10) initWave2D(rect.width, rect.height);
+    }
+
+    updateStory();
+    updateCaption();
+}
+
+function updateCaption() {
+    const captions = {
+        wave2d: "<strong>Onde Euclidienne 2D</strong> — Propagation, interférence et focalisation. Observez la norme L<sup>p</sup> au focus.",
+        fluid3d: "<strong>Fluid Three.js</strong> — Surface d'eau pilotée par ∂²u/∂t² = c²Δu. Cliquez pour créer une onde.",
+        proof: "<strong>Storytelling</strong> — Parcours animé de la preuve de la conjecture de Sogge."
+    };
+    // update only the active view's caption
+    document.querySelectorAll('#caption').forEach(el => {
+        const view = el.closest('.view');
+        if (view && view.classList.contains('active')) {
+            el.innerHTML = captions[state.view] || captions.wave2d;
+        }
+    });
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+function resizeCanvases() {
+    // 2d
+    const c2 = document.getElementById('canvas2d');
+    if (c2) {
+        const rect = c2.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        c2.width = rect.width * dpr;
+        c2.height = rect.height * dpr;
+        c2.style.width = rect.width + 'px';
+        c2.style.height = rect.height + 'px';
+        const ctx = c2.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (!state.u || Math.abs(state.gridW - Math.min(160, Math.floor(rect.width / 4))) > 5) {
+            initWave2D(rect.width, rect.height);
+        }
+    }
+    // proof
+    const cp = document.getElementById('canvasProof');
+    if (cp) {
+        const rect = cp.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cp.width = rect.width * dpr;
+        cp.height = rect.height * dpr;
+        cp.style.width = rect.width + 'px';
+        cp.style.height = rect.height + 'px';
+        const ctx = cp.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    // three
+    if (state.three) {
+        const cont = state.three.container;
+        const w = cont.clientWidth, h = cont.clientHeight;
+        state.three.camera.aspect = w / h;
+        state.three.camera.updateProjectionMatrix();
+        state.three.renderer.setSize(w, h);
+    }
+}
+
+function animate(ts) {
+    const dt = Math.min(0.05, ((ts - state.lastFrame) / 1000) || 0.016);
+    state.lastFrame = ts;
+
+    if (state.playing) {
+        state.time += dt * state.speed;
+    }
+
+    if (state.view === 'wave2d') {
+        const c = document.getElementById('canvas2d');
+        const ctx = c.getContext('2d');
+        const W = c.parentElement.clientWidth;
+        const H = c.parentElement.clientHeight;
+        if (state.playing && state.u) {
+            // substeps for stability
+            const sub = 3;
+            for (let s = 0; s < sub; s++) stepWave2D(dt * state.speed / sub);
+        }
+        drawWave2D(ctx, W, H, state.time);
+    } else if (state.view === 'fluid3d') {
+        drawFluid3D(state.time, dt);
+    } else if (state.view === 'proof') {
+        const c = document.getElementById('canvasProof');
+        const ctx = c.getContext('2d');
+        const W = c.parentElement.clientWidth;
+        const H = c.parentElement.clientHeight;
+        drawProof(ctx, W, H, state.time);
+    }
+
+    requestAnimationFrame(animate);
+}
+
+/* ============================================================
+   UI EVENTS
+   ============================================================ */
+document.querySelectorAll('[data-view]').forEach(el => {
+    el.addEventListener('click', () => setView(el.dataset.view));
+});
+
+document.getElementById('playBtn').addEventListener('click', function () {
+    state.playing = !state.playing;
+    this.textContent = state.playing ? '⏸ Pause' : '▶ Play';
+    this.classList.toggle('active', state.playing);
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+    state.time = 0;
+    if (state.view === 'wave2d') seedWaveSources();
+    if (state.view === 'fluid3d' && state.three) {
+        // re-seed focusing wave
+        const th = state.three;
+        const { segs, size, res, heights, velocities } = th;
+        heights.fill(0);
+        velocities.fill(0);
+        const half = size / 2;
+        for (let j = 0; j < segs; j++) {
+            for (let i = 0; i < segs; i++) {
+                const x = (i / res) * size - half;
+                const z = (j / res) * size - half;
+                const r = Math.sqrt(x * x + z * z);
+                const ring = Math.exp(-Math.pow((r - 14) / 1.8, 2));
+                const idx = j * segs + i;
+                heights[idx] = ring * 2.2;
+                velocities[idx] = -ring * 0.35;
+            }
+        }
+    }
+});
+
+document.getElementById('speedSlider').addEventListener('input', e => {
+    state.speed = parseFloat(e.target.value);
+});
+
+document.getElementById('freqSlider').addEventListener('input', e => {
+    state.N = parseInt(e.target.value, 10);
+    document.getElementById('valN').textContent = state.N;
+});
+document.getElementById('dampSlider').addEventListener('input', e => {
+    state.damp = parseFloat(e.target.value);
+    document.getElementById('valDamp').textContent = state.damp.toFixed(3);
+});
+document.getElementById('srcSlider').addEventListener('input', e => {
+    state.sources = parseInt(e.target.value, 10);
+    document.getElementById('valSources').textContent = state.sources;
+});
+document.getElementById('epsSlider').addEventListener('input', e => {
+    state.eps = parseFloat(e.target.value);
+    document.getElementById('valEps').textContent = state.eps.toFixed(2);
+});
+
+document.getElementById('impulseBtn').addEventListener('click', () => {
+    state.impulseMode = 'multi';
+    if (state.view === 'wave2d') seedWaveSources();
+    if (state.view === 'fluid3d' && state.three) {
+        for (let k = 0; k < state.sources; k++) {
+            const x = (Math.random() - 0.5) * 30;
+            const z = (Math.random() - 0.5) * 30;
+            state.three.addRipple(x, z, 1.8 + Math.random());
+        }
+    }
+});
+document.getElementById('planeWaveBtn').addEventListener('click', () => {
+    state.impulseMode = 'plane';
+    if (state.view === 'wave2d') seedWaveSources();
+});
+document.getElementById('focusBtn').addEventListener('click', () => {
+    state.impulseMode = 'focus';
+    if (state.view === 'wave2d') seedWaveSources();
+    if (state.view === 'fluid3d' && state.three) {
+        const th = state.three;
+        const { segs, size, res, heights, velocities } = th;
+        const half = size / 2;
+        for (let j = 0; j < segs; j++) {
+            for (let i = 0; i < segs; i++) {
+                const x = (i / res) * size - half;
+                const z = (j / res) * size - half;
+                const r = Math.sqrt(x * x + z * z);
+                const ring = Math.exp(-Math.pow((r - 14) / 1.8, 2));
+                const idx = j * segs + i;
+                heights[idx] += ring * 2.0;
+                velocities[idx] += -ring * 0.3;
+            }
+        }
+    }
+});
+
+window.addEventListener('resize', resizeCanvases);
+
+/* ============================================================
+   INIT
+   ============================================================ */
+resizeCanvases();
+setView('wave2d');
+updateStory();
+requestAnimationFrame(ts => {
+    state.lastFrame = ts;
+    animate(ts);
+});
+</script>
+</body>
+</html>
