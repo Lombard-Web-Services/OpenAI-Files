@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local smoothing · Sogge · démonstration interactive</title>
+<style>
+  :root{
+    --bg:#0b0e14;
+    --panel:#12161f;
+    --panel2:#1a202c;
+    --accent:#6ee7b7;
+    --accent2:#38bdf8;
+    --accent3:#f472b6;
+    --text:#e2e8f0;
+    --muted:#94a3b8;
+    --border:#273142;
+    --gold:#fbbf24;
+    --shadow:0 8px 30px rgba(0,0,0,.45);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:radial-gradient(1200px 800px at 20% 0%,#111827 0%,var(--bg) 55%);
+    color:var(--text);
+    overflow:hidden;
+  }
+  .app{display:grid;grid-template-columns:360px 1fr;height:100vh}
+  /* ---------- LEFT PANEL ---------- */
+  .panel{
+    background:linear-gradient(180deg,var(--panel) 0%,#0d1119 100%);
+    border-right:1px solid var(--border);
+    padding:18px 16px;
+    display:flex;flex-direction:column;gap:16px;
+    overflow-y:auto;
+    scrollbar-width:thin;
+    scrollbar-color:var(--border) transparent;
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{
+    width:38px;height:38px;border-radius:11px;
+    background:conic-gradient(from 210deg,var(--accent),var(--accent2),var(--accent3),var(--accent));
+    box-shadow:0 0 24px rgba(110,231,183,.35);
+    display:grid;place-items:center;font-weight:800;color:#08111a;font-size:18px;
+  }
+  .brand h1{font-size:15px;margin:0;line-height:1.25;letter-spacing:.2px}
+  .brand p{margin:2px 0 0;font-size:11px;color:var(--muted)}
+  .card{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:14px;
+    box-shadow:var(--shadow);
+  }
+  .card h2{
+    font-size:11px;text-transform:uppercase;letter-spacing:1.4px;
+    color:var(--accent);margin:0 0 10px;font-weight:700;
+  }
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{
+    cursor:pointer;border:1px solid var(--border);
+    background:#0f1520;color:var(--text);
+    padding:9px 11px;border-radius:10px;font-size:12px;font-weight:600;
+    transition:.18s transform,.18s background,.18s border-color;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  button:hover{background:#17202e;border-color:#3b4a63;transform:translateY(-1px)}
+  button:active{transform:translateY(0)}
+  button.primary{
+    background:linear-gradient(135deg,rgba(110,231,183,.18),rgba(56,189,248,.18));
+    border-color:rgba(110,231,183,.55);color:#d1fae5;
+  }
+  button.danger{
+    background:linear-gradient(135deg,rgba(244,114,182,.18),rgba(251,191,36,.15));
+    border-color:rgba(244,114,182,.55);color:#fce7f3;
+  }
+  button.small{padding:6px 9px;font-size:11px;border-radius:8px}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;font-size:12px;color:var(--muted)}
+  .switch{position:relative;width:38px;height:20px;flex:0 0 auto}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{
+    position:absolute;inset:0;background:#1e293b;border-radius:20px;
+    border:1px solid var(--border);transition:.2s;cursor:pointer;
+  }
+  .slider:before{
+    content:"";position:absolute;width:14px;height:14px;left:2px;top:2px;
+    background:#94a3b8;border-radius:50%;transition:.2s;
+  }
+  .switch input:checked + .slider{background:rgba(110,231,183,.25);border-color:rgba(110,231,183,.6)}
+  .switch input:checked + .slider:before{transform:translateX(18px);background:var(--accent)}
+  .meter{height:6px;background:#0b1220;border-radius:6px;overflow:hidden;border:1px solid var(--border)}
+  .meter > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .12s linear}
+  .label{font-size:11px;color:var(--muted);margin:8px 0 4px}
+  .chapter-list{display:flex;flex-direction:column;gap:6px;max-height:230px;overflow-y:auto;padding-right:4px}
+  .chapter{
+    text-align:left;background:transparent;border:1px solid transparent;
+    padding:7px 9px;border-radius:9px;font-size:12px;color:var(--muted);
+    transition:.15s;display:flex;gap:8px;align-items:center;
+  }
+  .chapter:hover{background:#0f1724;color:var(--text)}
+  .chapter.active{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.35);color:#e0f2fe}
+  .chapter .n{
+    width:20px;height:20px;border-radius:6px;background:#0b1220;border:1px solid var(--border);
+    display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--accent2);flex:0 0 auto;
+  }
+  /* ---------- RIGHT STAGE ---------- */
+  .stage{
+    position:relative;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  .stage-bg{
+    position:absolute;inset:0;pointer-events:none;opacity:.55;
+    background:
+      radial-gradient(600px 300px at 80% 10%,rgba(56,189,248,.10),transparent 60%),
+      radial-gradient(500px 260px at 15% 85%,rgba(110,231,183,.08),transparent 60%),
+      radial-gradient(400px 200px at 60% 60%,rgba(244,114,182,.06),transparent 60%);
+  }
+  .stage-head{
+    padding:16px 22px 10px;
+    display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+    border-bottom:1px solid var(--border);
+    background:rgba(10,14,20,.6);backdrop-filter:blur(8px);
+    position:relative;z-index:2;
+  }
+  .stage-head h2{margin:0;font-size:17px;font-weight:800;letter-spacing:.2px}
+  .stage-head .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .badge{
+    font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;
+    padding:4px 9px;border-radius:999px;border:1px solid rgba(110,231,183,.35);
+    background:rgba(110,231,183,.08);color:var(--accent);
+  }
+  .scene-wrap{
+    position:relative;z-index:1;flex:1;overflow:hidden;
+    display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;
+    gap:14px;padding:16px 18px;
+  }
+  .canvas-card{
+    background:rgba(13,18,27,.82);
+    border:1px solid var(--border);border-radius:16px;
+    box-shadow:var(--shadow);position:relative;overflow:hidden;
+    display:flex;flex-direction:column;min-height:0;
+  }
+  .canvas-card .hd{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:9px 12px;border-bottom:1px solid var(--border);
+    font-size:11px;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;
+  }
+  .canvas-card .hd b{color:var(--text);font-size:11px;letter-spacing:.4px}
+  .canvas-box{position:relative;flex:1;min-height:0}
+  canvas{display:block;width:100%;height:100%}
+  .caption{
+    grid-column:1 / -1;
+    background:linear-gradient(180deg,rgba(16,22,33,.9),rgba(10,14,20,.92));
+    border:1px solid var(--border);border-radius:16px;
+    padding:14px 18px;font-size:13px;line-height:1.65;color:#cbd5e1;
+    min-height:92px;box-shadow:var(--shadow);position:relative;
+  }
+  .caption:before{
+    content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:3px;
+    background:linear-gradient(180deg,var(--accent),var(--accent2));
+  }
+  .caption strong{color:#fff}
+  .caption .em{color:var(--accent);font-weight:600}
+  .caption .em2{color:var(--accent3);font-weight:600}
+  .caption .em3{color:var(--gold);font-weight:600}
+  .formula{
+    font-family:"Cambria Math","STIX Two Math",serif;
+    background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.18);
+    border-radius:10px;padding:6px 10px;display:inline-block;margin:3px 0;
+    color:#e0f2fe;font-size:13px;
+  }
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:6px}
+  .legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:5px}
+  .rec-dot{
+    width:8px;height:8px;border-radius:50%;background:#ef4444;
+    box-shadow:0 0 10px #ef4444;display:inline-block;
+  }
+  .toast{
+    position:fixed;bottom:18px;right:18px;z-index:50;
+    background:#0f1724;border:1px solid var(--border);border-radius:12px;
+    padding:10px 14px;font-size:12px;color:var(--text);box-shadow:var(--shadow);
+    opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none;
+  }
+  .toast.show{opacity:1;transform:translateY(0)}
+  @media (max-width:980px){
+    .app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+    .panel{max-height:44vh}
+    .scene-wrap{grid-template-columns:1fr;grid-template-rows:1fr 1fr auto}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ================= LEFT PANEL ================= -->
+  <aside class="panel">
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>Sogge · Local smoothing</h1>
+        <p>Démonstrateur interactif · équation des ondes euclidienne</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Contrôles</h2>
+      <div class="row">
+        <button id="btnPlay" class="primary">▶ Lancer</button>
+        <button id="btnPause">⏸ Pause</button>
+        <button id="btnReset" class="small">↺ Reset</button>
+      </div>
+      <div class="label">Vitesse de la démonstration</div>
+      <input id="speed" type="range" min="0.2" max="2.5" step="0.1" value="1" style="width:100%">
+      <div class="label">Chapitre</div>
+      <div class="chapter-list" id="chapterList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Enregistrement vidéo</h2>
+      <div class="row">
+        <button id="btnRec" class="danger">⏺ Enregistrer</button>
+        <button id="btnStopRec" class="small" disabled>⏹ Stop</button>
+      </div>
+      <div class="label">Statut</div>
+      <div class="meter"><i id="recBar"></i></div>
+      <div class="label" id="recStatus">Prêt</div>
+      <div class="row" style="margin-top:8px">
+        <label class="toggle" style="flex:1">
+          <span>Inclure l'interface</span>
+          <span class="switch"><input type="checkbox" id="withUI"><span class="slider"></span></span>
+        </label>
+      </div>
+      <div class="label" style="margin-top:6px">La vidéo est téléchargée automatiquement.</div>
+    </div>
+
+    <div class="card">
+      <h2>Théorèmes & Lemmes</h2>
+      <div class="row" style="flex-direction:column;align-items:stretch">
+        <button class="small" data-jump="0">Théorème 1.1 · Local smoothing</button>
+        <button class="small" data-jump="1">Théorème 1.2 · Estimation annulaire critique</button>
+        <button class="small" data-jump="2">Lemme 2.1 · Courant conservé</button>
+        <button class="small" data-jump="3">Prop. 2.2 · Courant d'onde</button>
+        <button class="small" data-jump="4">Lemme 3.2 · Cofacteur de Moore</button>
+        <button class="small" data-jump="5">Lemme 3.3 · Divergence du cofacteur</button>
+        <button class="small" data-jump="6">Prop. 4.2 · Bilan d'énergie</button>
+        <button class="small" data-jump="7">Prop. 5.1 · Estimation sur une fibre</button>
+        <button class="small" data-jump="8">Lemme 6.1 · Propagation cylindrique</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Liens conceptuels</h2>
+      <div style="font-size:12px;color:var(--muted);line-height:1.6">
+        <p style="margin:0 0 8px"><strong style="color:var(--accent2)">Newton</strong> : le laplacien de la courbure de la hessienne est un opérateur de diffusion.</p>
+        <p style="margin:0 0 8px"><strong style="color:var(--accent3)">Transport optimal</strong> : généralisation dans l'espace de Wasserstein via le potentiel de Monge–Ampère.</p>
+        <p style="margin:0"><strong style="color:var(--gold)">Énergie d'Aubin–Mabuchi</strong> : intégrale du déterminant le long du segment de potentiels.</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= RIGHT STAGE ================= -->
+  <main class="stage">
+    <div class="stage-bg"></div>
+    <div class="stage-head">
+      <div>
+        <h2 id="stageTitle">Théorème 1.1 · Local smoothing euclidien</h2>
+        <div class="sub" id="stageSub">Sogge conjecture · toutes dimensions n ≥ 2</div>
+      </div>
+      <div class="badge" id="stageBadge">Preuve</div>
+    </div>
+
+    <div class="scene-wrap">
+      <div class="canvas-card">
+        <div class="hd"><b>Espace–temps</b><span>U(T)f · norme L^p</span></div>
+        <div class="canvas-box"><canvas id="cvA"></canvas></div>
+      </div>
+      <div class="canvas-card">
+        <div class="hd"><b>Courant & hessienne</b><span>déterminant · énergie</span></div>
+        <div class="canvas-box"><canvas id="cvB"></canvas></div>
+      </div>
+      <div class="caption" id="caption"></div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   1. DONNÉES DES CHAPITRES (storytelling + formules)
+   ============================================================ */
+const CHAPTERS = [
+  {
+    id:0,
+    title:"Théorème 1.1 · Local smoothing euclidien",
+    sub:"Sogge conjecture · toutes dimensions n ≥ 2",
+    badge:"Théorème",
+    caption:`<strong>Théorème 1.1 (Euclidean local smoothing).</strong>
+      Pour <span class="em">n ≥ 2</span>, <span class="em">2 ≤ p &lt; ∞</span> et <span class="em">ε &gt; 0</span>,
+      <div class="formula">‖U(T)f‖<sub>L<sup>p</sup>(ℝ<sup>n</sup>×I)</sub> ≤ C<sub>n,p,ε</sub> ‖J<sup>s<sub>+</sub>(p)+ε</sup> f‖<sub>L<sup>p</sup>(ℝ<sup>n</sup>)</sub>.</div>
+      <div class="formula">s<sub>+</sub>(p) = max{0, (n−1)/2 − n/p}.</div>
+      À <span class="em2">p = 2</span>, on peut prendre <span class="em2">ε = 0</span>.
+      Le gain par moyennage en temps est <span class="em3">1/p</span> pour <span class="em3">p ≥ p<sub>c</sub> = 2n/(n−1)</span>.`,
+    drawA:(t)=>{ /* sphère en expansion, norme L^p */ },
+    drawB:(t)=>{ /* énergie, courant */ }
+  },
+  {
+    id:1,
+    title:"Théorème 1.2 · Estimation annulaire critique",
+    sub:"p = p_c · perte logarithmique",
+    badge:"Théorème",
+    caption:`<strong>Théorème 1.2 (Critical annular estimate).</strong>
+      Pour <span class="em">n ≥ 2</span>, <span class="em">p = p<sub>c</sub></span> et <span class="em">φ ∈ C<sup>∞</sup><sub>c</sub>(ℝ<sup>n</sup>\\{0})</span> :
+      <div class="formula">‖U(T)P<sub>N</sub>f‖<sub>L<sup>p</sup>(ℝ<sup>n</sup>×I)</sub> ≤ C<sub>n,φ</sub> [log(2+N)]<sup>2/p</sup> ‖f‖<sub>L<sup>p</sup>(ℝ<sup>n</sup>)</sub>.</div>
+      L'interpolation et la sommation sur les anneaux donnent le Théorème 1.1 (Section 7).`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  },
+  {
+    id:2,
+    title:"Lemme 2.1 · Courant conservé",
+    sub:"Systèmes symétriques · flux bilinéaire",
+    badge:"Lemme",
+    caption:`<strong>Lemme 2.1.</strong> Pour un système symétrique <span class="em">𝒫 = Σ C<sup>μ</sup>∂<sub>X<sup>μ</sup></sub></span> à coefficients constants et une solution holomorphe <span class="em">𝒫f<sub>sys</sub> = 0</span>, le tenseur
+      <div class="formula">B = Re Σ<sub>ℓ=1</sub><sup>2</sup> 𝒵<sub>ℓ</sub> ⊗ 𝒵<sub>ℓ</sub><sup>*</sup></div>
+      est symétrique, semi-défini positif, et chaque colonne est de divergence nulle.`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  },
+  {
+    id:3,
+    title:"Proposition 2.2 · Courant d'onde",
+    sub:"Superposition de modes · densité de Husimi",
+    badge:"Proposition",
+    caption:`<strong>Proposition 2.2 (The wave current).</strong> Pour une superposition finie de modes plans, on construit <span class="em">A<sup>0</sup> = χχ<sup>*</sup></span> avec <span class="em">(∂Φ)A<sup>0</sup> = 0</span>, et chaque colonne de <span class="em">(A<sup>0</sup>)<sup>R</sup></span> est de divergence réelle nulle. La composante temporelle est une densité de Husimi de l'onde.`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  },
+  {
+    id:4,
+    title:"Lemme 3.2 · Cofacteur de Moore",
+    sub:"Déterminant quaternionique · identités",
+    badge:"Lemme",
+    caption:`<strong>Lemme 3.2 (Matrix identities).</strong> Le déterminant de Moore est un polynôme homogène de degré <span class="em">m</span>. Son cofacteur <span class="em">C(A)</span> vérifie
+      <div class="formula">C(A) : B = d/dt det(A + tB)|<sub>t=0</sub>, &nbsp; C(A) = (det A)A<sup>−1</sup> (A &gt; 0).</div>
+      Si <span class="em">A ≥ 0</span>, alors <span class="em">C(A) ≥ 0</span>; si <span class="em">A</span> est singulier, <span class="em">C(A)</span> tue l'image de <span class="em">A</span>.`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  },
+  {
+    id:5,
+    title:"Lemme 3.3 · Divergence du cofacteur",
+    sub:"Intégration par parties · formule de Green",
+    badge:"Lemme",
+    caption:`<strong>Lemme 3.3 (Cofactor divergence).</strong> Pour <span class="em">k = 3 ou 4</span> et <span class="em">u</span> lisse réelle, le cofacteur de la hessienne vérifie
+      <div class="formula">Σ<sub>a,α</sub> e̅<sub>α</sub> ∂<sub>a<sub>α</sub></sub> C(H(u))<sub>ab</sub> = 0 &nbsp; (1 ≤ b ≤ m).</div>
+      La preuve est une identité polynomiale par polarisation du cofacteur.`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  },
+  {
+    id:6,
+    title:"Proposition 4.2 · Bilan d'énergie",
+    sub:"Aubin–Mabuchi · flux de bord",
+    badge:"Proposition",
+    caption:`<strong>Proposition 4.2 (Energy balance).</strong> L'énergie <span class="em">ℱ = J<sub>z</sub>(u)</span> est lisse et vérifie
+      <div class="formula">Δ<sub>z</sub>ℱ + ∫<sub>Ω<sub>z</sub></sub> A : Ξ d∂ = ∫ φ G(r)<sup>*</sup>A<sub>w</sub>G(r) δ(r) d∂.</div>
+      Le terme de bord est le flux d'onde à travers la paroi spatiale ; le terme de volume est positif.`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  },
+  {
+    id:7,
+    title:"Proposition 5.1 · Estimation sur une fibre",
+    sub:"Gaussienne · inversion · potentiel de Dirichlet",
+    badge:"Proposition",
+    caption:`<strong>Proposition 5.1.</strong> Il existe <span class="em">γ, K, c, C &gt; 0</span> tels que, pour <span class="em">a = Kh</span>,
+      <div class="formula">ℱ(0, τ) ≤ C a<sup>2</sup>‖f‖<sub>p<sub>c</sub></sub><sup>p<sub>c</sub></sup>, &nbsp; ℱ(T, τ) ≥ c a<sup>2</sup>‖g<sub>T</sub>‖<sub>p<sub>c</sub></sub><sup>p<sub>c</sub></sup>, &nbsp; Δ<sub>z</sub>ℱ ≤ V(s)ℱ.</div>
+      La gaussienne est petite là où le courant atteint la paroi ; l'inversion dans les boules de rayon <span class="em">h</span> récupère la norme de l'onde.`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  },
+  {
+    id:8,
+    title:"Lemme 6.1 · Propagation cylindrique",
+    sub:"Comparaison harmonique radiale · logarithme",
+    badge:"Lemme",
+    caption:`<strong>Lemme 6.1.</strong> Pour un potentiel <span class="em">V ≥ 0</span> vérifiant les bornes (6.1), la moyenne circulaire <span class="em">H(T, s)</span> d'une sursolution vérifie, pour <span class="em">b ≤ r ≤ 1</span>,
+      <div class="formula">H(0, r) ≥ c(M) (log(r/b)/D<sup>2</sup>) ∫<sub>1</sub><sup>2</sup> H(T, b) dT.</div>
+      Chaque passage d'anneau coûte un logarithme ; le facteur final est <span class="em">[log(3/b)]<sup>−2</sup></span>.`,
+    drawA:(t)=>{},
+    drawB:(t)=>{}
+  }
+];
+
+/* ============================================================
+   2. ÉTAT GLOBAL
+   ============================================================ */
+const state = {
+  playing:false,
+  t:0,
+  speed:1,
+  chapter:0,
+  last:performance.now(),
+  recording:false,
+  mediaRecorder:null,
+  chunks:[],
+  recStart:0,
+  recRAF:null,
+  withUI:false
+};
+
+const $ = s=>document.querySelector(s);
+const $$ = s=>[...document.querySelectorAll(s)];
+
+/* ============================================================
+   3. CANVAS SETUP
+   ============================================================ */
+const cvA = $("#cvA"), cvB = $("#cvB");
+const ctxA = cvA.getContext("2d"), ctxB = cvB.getContext("2d");
+let W=1,H=1,DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1,2);
+  for(const [cv,ctx] of [[cvA,ctxA],[cvB,ctxB]]){
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.max(1,Math.floor(r.width*DPR));
+    cv.height = Math.max(1,Math.floor(r.height*DPR));
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  W = cvA.getBoundingClientRect().width;
+  H = cvA.getBoundingClientRect().height;
+}
+window.addEventListener("resize",()=>{resize();});
+
+/* ============================================================
+   4. DESSINS
+   ============================================================ */
+function drawWave(ctx, w, h, t, chapter){
+  ctx.clearRect(0,0,w,h);
+  // fond
+  const g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,"#0a1018"); g.addColorStop(1,"#0d1622");
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+
+  // grille
+  ctx.strokeStyle="rgba(148,163,184,.08)"; ctx.lineWidth=1;
+  const step=Math.max(28,Math.floor(w/16));
+  for(let x=0;x<w;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<h;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+
+  const cx=w*0.5, cy=h*0.52;
+  const baseR = Math.min(w,h)*0.10;
+  const N = 3 + Math.floor((chapter%4)+1);
+
+  // ondes concentriques
+  for(let k=0;k<N;k++){
+    const phase = (t*0.9 + k/N) % 1;
+    const r = baseR + phase*Math.min(w,h)*0.38;
+    const alpha = (1-phase)*0.65;
+    ctx.beginPath();
+    ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.strokeStyle = k%2===0
+      ? `rgba(56,189,248,${alpha})`
+      : `rgba(110,231,183,${alpha})`;
+    ctx.lineWidth = 1.6 + (1-phase)*1.6;
+    ctx.stroke();
+  }
+
+  // foyer
+  const focusPulse = 0.5+0.5*Math.sin(t*3.1);
+  const rg = ctx.createRadialGradient(cx,cy,0,cx,cy,baseR*2.2);
+  rg.addColorStop(0,`rgba(251,191,36,${0.35+0.35*focusPulse})`);
+  rg.addColorStop(0.4,`rgba(244,114,182,${0.20+0.2*focusPulse})`);
+  rg.addColorStop(1,"rgba(251,191,36,0)");
+  ctx.fillStyle=rg;
+  ctx.beginPath(); ctx.arc(cx,cy,baseR*2.2,0,Math.PI*2); ctx.fill();
+
+  // rayon lumineux
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.rotate(t*0.6);
+  for(let j=0;j<6;j++){
+    const a = j*Math.PI/3;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a)*baseR*0.7, Math.sin(a)*baseR*0.7);
+    ctx.lineTo(Math.cos(a)*Math.min(w,h)*0.42, Math.sin(a)*Math.min(w,h)*0.42);
+    ctx.strokeStyle="rgba(110,231,183,.12)"; ctx.lineWidth=1;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // labels
+  ctx.fillStyle="rgba(226,232,240,.85)";
+  ctx.font="600 11px Inter, sans-serif";
+  ctx.fillText("U(T)f", 14, 22);
+  ctx.fillStyle="rgba(148,163,184,.75)";
+  ctx.font="10px Inter, sans-serif";
+  ctx.fillText("norme Lᵖ moyennée en temps", 14, 36);
+
+  // barre L^p
+  const barW = w*0.28, barH = 6, bx = w-barW-16, by = h-22;
+  ctx.fillStyle="rgba(148,163,184,.18)";
+  ctx.beginPath(); ctx.roundRect(bx,by,barW,barH,3); ctx.fill();
+  const val = 0.35+0.35*Math.sin(t*1.7);
+  const bg = ctx.createLinearGradient(bx,0,bx+barW,0);
+  bg.addColorStop(0,"#38bdf8"); bg.addColorStop(1,"#6ee7b7");
+  ctx.fillStyle=bg;
+  ctx.beginPath(); ctx.roundRect(bx,by,barW*val,barH,3); ctx.fill();
+  ctx.fillStyle="rgba(148,163,184,.8)"; ctx.font="9px Inter";
+  ctx.fillText("‖U(T)f‖_p", bx, by-5);
+}
+
+function drawTensor(ctx, w, h, t, chapter){
+  ctx.clearRect(0,0,w,h);
+  const g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,"#0a1018"); g.addColorStop(1,"#0d1622");
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+
+  // grille
+  ctx.strokeStyle="rgba(148,163,184,.06)"; ctx.lineWidth=1;
+  const step=Math.max(26,Math.floor(w/14));
+  for(let x=0;x<w;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<h;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+
+  const cx=w*0.5, cy=h*0.5;
+  const n = 7;
+  const R = Math.min(w,h)*0.33;
+
+  // tenseur : maillage déformé
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.rotate(Math.sin(t*0.35)*0.12);
+  for(let i=-n;i<=n;i++){
+    for(let j=-n;j<=n;j++){
+      const u=i/n, v=j/n;
+      const r2=u*u+v*v;
+      if(r2>1.25) continue;
+      const pulse = Math.sin(t*2.0 - r2*3.2)*0.5+0.5;
+      const warp = 0.13*Math.sin(4*u+t)*Math.cos(4*v-t);
+      const px = u*R*(1+warp) + 0.05*R*Math.sin(v*6+t);
+      const py = v*R*(1+warp) + 0.05*R*Math.cos(u*6-t*0.7);
+      const alpha = 0.12 + 0.55*pulse*(1-r2*0.55);
+      const size = 1.2 + 2.2*(1-r2);
+      const col = i%3===0 ? `rgba(56,189,248,${alpha})`
+                : i%3===1 ? `rgba(110,231,183,${alpha})`
+                : `rgba(244,114,182,${alpha})`;
+      ctx.fillStyle=col;
+      ctx.beginPath(); ctx.arc(px,py,size,0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // courbe de niveau
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.rotate(-0.15);
+  for(let k=0;k<3;k++){
+    ctx.beginPath();
+    const rad = R*(0.35+k*0.22) + 4*Math.sin(t*1.4+k);
+    ctx.arc(0,0,rad,0,Math.PI*2);
+    ctx.strokeStyle = k===1 ? "rgba(251,191,36,.28)" : "rgba(148,163,184,.14)";
+    ctx.lineWidth = 1.2; ctx.setLineDash(k===1?[4,6]:[]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+
+  // labels
+  ctx.fillStyle="rgba(226,232,240,.85)";
+  ctx.font="600 11px Inter, sans-serif";
+  ctx.fillText("A : H(u)", 14, 22);
+  ctx.fillStyle="rgba(148,163,184,.75)";
+  ctx.font="10px Inter, sans-serif";
+  ctx.fillText("courant · hessienne · déterminant", 14, 36);
+
+  // petit indicateur d'énergie
+  const val = 0.4+0.3*Math.sin(t*1.3);
+  const bx=w-120-16, by=h-22, bw=120, bh=5;
+  ctx.fillStyle="rgba(148,163,184,.16)"; ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,3); ctx.fill();
+  const bg = ctx.createLinearGradient(bx,0,bx+bw,0);
+  bg.addColorStop(0,"#fbbf24"); bg.addColorStop(1,"#f472b6");
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(bx,by,bw*val,bh,3); ctx.fill();
+  ctx.fillStyle="rgba(148,163,184,.8)"; ctx.font="9px Inter"; ctx.fillText("ℱ", bx, by-5);
+}
+
+/* ============================================================
+   5. BOUCLE D'ANIMATION
+   ============================================================ */
+function loop(now){
+  const dt = Math.min(0.05, (now-state.last)/1000);
+  state.last = now;
+  if(state.playing){
+    state.t += dt * state.speed * 0.9;
+  }
+  drawWave(ctxA, W, H, state.t, state.chapter);
+  drawTensor(ctxB, W, H, state.t, state.chapter);
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   6. UI
+   ============================================================ */
+function buildChapterList(){
+  const el = $("#chapterList");
+  el.innerHTML = "";
+  CHAPTERS.forEach((c,i)=>{
+    const b = document.createElement("button");
+    b.className = "chapter" + (i===state.chapter ? " active" : "");
+    b.innerHTML = `<span class="n">${i+1}</span><span>${c.title}</span>`;
+    b.onclick = ()=> selectChapter(i);
+    el.appendChild(b);
+  });
+}
+
+function selectChapter(i){
+  state.chapter = i;
+  const c = CHAPTERS[i];
+  $("#stageTitle").textContent = c.title;
+  $("#stageSub").textContent = c.sub;
+  $("#stageBadge").textContent = c.badge;
+  $("#caption").innerHTML = c.caption;
+  $$("#chapterList .chapter").forEach((el,j)=>{
+    el.classList.toggle("active", j===i);
+  });
+  state.t = 0;
+}
+
+function setPlaying(p){
+  state.playing = p;
+  $("#btnPlay").textContent = p ? "▶ En cours" : "▶ Lancer";
+  $("#btnPlay").classList.toggle("primary", !p);
+}
+
+/* boutons */
+$("#btnPlay").onclick = ()=>{ setPlaying(true); };
+$("#btnPause").onclick = ()=>{ setPlaying(false); };
+$("#btnReset").onclick = ()=>{ state.t = 0; setPlaying(false); };
+$("#speed").oninput = (e)=>{ state.speed = +e.target.value; };
+$$("[data-jump]").forEach(b=>{
+  b.onclick = ()=> selectChapter(+b.dataset.jump);
+});
+
+/* toast */
+let toastTimer=null;
+function toast(msg){
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove("show"), 2400);
+}
+
+/* ============================================================
+   7. ENREGISTREMENT VIDÉO (canvas + UI optionnelle)
+   ============================================================ */
+function getStream(){
+  // On crée un canvas de composition à la taille de la zone de démo
+  const stage = document.querySelector(".stage");
+  const rect = stage.getBoundingClientRect();
+  const comp = document.createElement("canvas");
+  comp.width = Math.floor(rect.width * DPR);
+  comp.height = Math.floor(rect.height * DPR);
+  const cctx = comp.getContext("2d");
+  cctx.scale(DPR,DPR);
+
+  // flux
+  const stream = comp.captureStream(30);
+  return { stream, comp, cctx, rect };
+}
+
+async function startRecording(){
+  if(state.recording) return;
+  if(!("MediaRecorder" in window)){
+    toast("MediaRecorder non supporté dans ce navigateur.");
+    return;
+  }
+  const { stream, comp, cctx, rect } = getStream();
+  state.comp = comp; state.cctx = cctx; state.rect = rect;
+
+  // On arrête l'enregistrement précédent si besoin
+  state.chunks = [];
+  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+    ? "video/webm;codecs=vp9"
+    : "video/webm";
+  const rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond: 5_000_000 });
+  state.mediaRecorder = rec;
+  rec.ondataavailable = e=>{ if(e.data.size) state.chunks.push(e.data); };
+  rec.onstop = ()=>{
+    const blob = new Blob(state.chunks, { type:mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sogge-local-smoothing-${Date.now()}.webm`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    state.recording = false;
+    $("#btnRec").disabled = false;
+    $("#btnStopRec").disabled = true;
+    $("#recStatus").textContent = "Vidéo téléchargée.";
+    cancelAnimationFrame(state.recRAF);
+    toast("Vidéo enregistrée et téléchargée.");
+  };
+  rec.start(100);
+  state.recording = true;
+  state.recStart = performance.now();
+  $("#btnRec").disabled = true;
+  $("#btnStopRec").disabled = false;
+  $("#recStatus").textContent = "Enregistrement…";
+
+  // composition frame par frame
+  const drawFrame = ()=>{
+    if(!state.recording) return;
+    const w = rect.width, h = rect.height;
+    // fond
+    const bg = cctx.createLinearGradient(0,0,0,h);
+    bg.addColorStop(0,"#0b0e14"); bg.addColorStop(1,"#0d1622");
+    cctx.fillStyle = bg; cctx.fillRect(0,0,w,h);
+
+    // copie des deux canvas
+    const ca = cvA.getBoundingClientRect();
+    const cb = cvB.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const offA = { x: ca.left - stageRect.left, y: ca.top - stageRect.top, w: ca.width, h: ca.height };
+    const offB = { x: cb.left - stageRect.left, y: cb.top - stageRect.top, w: cb.width, h: cb.height };
+
+    cctx.drawImage(cvA, offA.x, offA.y, offA.w, offA.h);
+    cctx.drawImage(cvB, offB.x, offB.y, offB.w, offB.h);
+
+    // caption
+    const capEl = document.querySelector(".caption");
+    if(capEl){
+      const cr = capEl.getBoundingClientRect();
+      const cx = cr.left - stageRect.left;
+      const cy = cr.top - stageRect.top;
+      cctx.fillStyle = "rgba(13,18,27,.92)";
+      cctx.strokeStyle = "rgba(39,49,66,1)";
+      cctx.lineWidth = 1;
+      cctx.beginPath();
+      cctx.roundRect(cx, cy, cr.width, cr.height, 14);
+      cctx.fill(); cctx.stroke();
+      // texte simple (extrait du HTML)
+      const txt = capEl.innerText.replace(/\s+/g," ").trim();
+      cctx.fillStyle = "#cbd5e1";
+      cctx.font = "12px Inter, sans-serif";
+      wrapText(cctx, txt, cx+14, cy+22, cr.width-28, 16, 4);
+    }
+    // header
+    cctx.fillStyle = "rgba(226,232,240,.95)";
+    cctx.font = "700 15px Inter, sans-serif";
+    cctx.fillText($("#stageTitle").textContent, 18, 32);
+    cctx.fillStyle = "rgba(148,163,184,.9)";
+    cctx.font = "11px Inter, sans-serif";
+    cctx.fillText($("#stageSub").textContent, 18, 50);
+
+    // chrono
+    const elapsed = ((performance.now()-state.recStart)/1000).toFixed(1);
+    cctx.fillStyle = "rgba(239,68,68,.9)";
+    cctx.beginPath(); cctx.arc(w-26, 24, 5, 0, Math.PI*2); cctx.fill();
+    cctx.fillStyle = "rgba(226,232,240,.85)";
+    cctx.font = "600 11px Inter, sans-serif";
+    cctx.fillText(elapsed+"s", w-52, 28);
+
+    state.recRAF = requestAnimationFrame(drawFrame);
+  };
+  drawFrame();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
+  const words = text.split(" ");
+  let line = "", lines=0;
+  for(let n=0;n<words.length;n++){
+    const test = line + words[n] + " ";
+    if(ctx.measureText(test).width > maxWidth && n>0){
+      ctx.fillText(line, x, y);
+      line = words[n] + " ";
+      y += lineHeight; lines++;
+      if(lines>=maxLines) return;
+    } else line = test;
+  }
+  ctx.fillText(line, x, y);
+}
+
+$("#btnRec").onclick = startRecording;
+$("#btnStopRec").onclick = ()=>{
+  if(state.mediaRecorder && state.mediaRecorder.state!=="inactive"){
+    state.mediaRecorder.stop();
+  }
+};
+$("#withUI").onchange = (e)=>{ state.withUI = e.target.checked; };
+
+/* ============================================================
+   8. INIT
+   ============================================================ */
+function init(){
+  resize();
+  buildChapterList();
+  selectChapter(0);
+  setPlaying(true);
+  requestAnimationFrame((t)=>{ state.last=t; loop(t); });
+  // petite aide
+  setTimeout(()=>toast("Cliquez sur un chapitre ou lancez l'enregistrement."), 900);
+}
+init();
+</script>
+</body>
+</html>
